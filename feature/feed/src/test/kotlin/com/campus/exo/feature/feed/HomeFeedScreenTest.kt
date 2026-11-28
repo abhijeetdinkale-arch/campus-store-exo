@@ -70,6 +70,8 @@ class HomeFeedScreenTest {
     @Test
     fun homeFeedScreen_rendersGreetingCampusPillModePillsAndListingCards() {
         var clickedListingId: String? = null
+        var profileClicked = false
+        var notificationsClicked = false
         composeRule.setContent {
             CampusTheme(darkTheme = false) {
                 HomeFeedScreen(
@@ -98,12 +100,19 @@ class HomeFeedScreenTest {
                     onApplyAdvancedFilters = { _, _, _, _, _, _, _ -> },
                     onResetAdvancedFilters = {},
                     onListingClick = { clickedListingId = it },
+                    onMenuClick = { profileClicked = true },
+                    onNotificationClick = { notificationsClicked = true },
                 )
             }
         }
 
+        composeRule.onNodeWithText("Campus Store").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Notifications").performClick()
+        assertTrue(notificationsClicked)
+        composeRule.onNodeWithContentDescription("Profile").performClick()
+        assertTrue(profileClicked)
+        composeRule.onNodeWithText("VIT Vellore · 2 km", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Hey Ratul, Welcome here").assertIsDisplayed()
-        composeRule.onNodeWithText("VIT Vellore · 2 km", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("Rent").assertIsSelected()
         composeRule.onNodeWithText("Buy").assertIsDisplayed()
         composeRule.onNodeWithText("Sell").assertIsDisplayed()

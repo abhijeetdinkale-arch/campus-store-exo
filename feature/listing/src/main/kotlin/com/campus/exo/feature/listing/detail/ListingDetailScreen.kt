@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.campus.exo.core.designsystem.components.GlassSurface
 import com.campus.exo.core.designsystem.components.SpecChip
 import com.campus.exo.core.designsystem.theme.CampusColors
 import com.campus.exo.core.designsystem.theme.CampusTheme
@@ -299,9 +300,10 @@ private fun DetailContent(
                 style = CampusTypography.pillLabel,
                 color = CampusColors.textPrimary,
             )
-            Surface(
+            GlassSurface(
                 shape = CircleShape,
-                color = CampusColors.tonalControlSurface,
+                tintColor = CampusColors.glassSurface,
+                shadowElevation = 1.dp,
             ) {
                 IconButton(onClick = onOpenReportDialog, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -362,9 +364,10 @@ private fun DetailContent(
                 }
             }
 
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(50),
-                color = CampusColors.cardSurface,
+                tintColor = CampusColors.cardSurface.copy(alpha = 0.80f),
+                shadowElevation = 3.dp,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(12.dp),
@@ -569,9 +572,10 @@ private fun DetailBottomBar(
     onChatClick: () -> Unit,
     onPrimaryAction: () -> Unit,
 ) {
-    Surface(
-        color = CampusColors.cardSurface,
-        border = BorderStroke(1.dp, CampusColors.cardBorder),
+    GlassSurface(
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tintColor = CampusColors.cardSurface.copy(alpha = 0.82f),
+        shadowElevation = 6.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(

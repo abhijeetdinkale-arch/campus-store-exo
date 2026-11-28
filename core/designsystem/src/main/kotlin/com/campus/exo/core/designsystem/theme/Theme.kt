@@ -22,6 +22,9 @@ object CampusColors {
     val tonalControlSurface: Color
         @Composable @ReadOnlyComposable get() = LocalCampusColors.current.tonalControlSurface
 
+    val glassSurface: Color
+        @Composable @ReadOnlyComposable get() = LocalCampusColors.current.glassSurface
+
     val cardSurface: Color
         @Composable @ReadOnlyComposable get() = LocalCampusColors.current.cardSurface
 

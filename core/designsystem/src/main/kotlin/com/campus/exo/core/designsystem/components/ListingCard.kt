@@ -194,12 +194,16 @@ fun ListingCard(
                     )
                 }
 
-                Surface(
+                GlassSurface(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp),
                     shape = RoundedCornerShape(50),
-                    color = CampusColors.overlayBadgeBackground,
+                    tintColor = CampusColors.overlayBadgeBackground.copy(alpha = 0.68f),
+                    borderStartAlpha = 0.42f,
+                    borderEndAlpha = 0.14f,
+                    sheenAlpha = 0.10f,
+                    shadowElevation = 0.dp,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

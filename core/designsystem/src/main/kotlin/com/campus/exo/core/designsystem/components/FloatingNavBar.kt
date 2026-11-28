@@ -69,12 +69,14 @@ fun FloatingNavBar(
     modifier: Modifier = Modifier,
 ) {
     val barShape = RoundedCornerShape(32.dp)
-    Surface(
+    GlassSurface(
         modifier = modifier.fillMaxWidth(),
         shape = barShape,
-        color = CampusColors.cardSurface,
-        border = BorderStroke(1.dp, CampusColors.cardBorder),
-        shadowElevation = 6.dp,
+        tintColor = CampusColors.cardSurface.copy(alpha = 0.80f),
+        borderStartAlpha = 0.90f,
+        borderEndAlpha = 0.34f,
+        sheenAlpha = 0.16f,
+        shadowElevation = 8.dp,
     ) {
         Row(
             modifier = Modifier
@@ -92,7 +94,10 @@ fun FloatingNavBar(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
                         .clip(itemShape)
-                        .background(if (isSelected) CampusColors.chipSurface else CampusColors.cardSurface)
+                        .background(
+                            if (isSelected) CampusColors.chipSurface.copy(alpha = 0.92f)
+                            else androidx.compose.ui.graphics.Color.Transparent,
+                        )
                         .semantics {
                             selected = isSelected
                             contentDescription = tab.label

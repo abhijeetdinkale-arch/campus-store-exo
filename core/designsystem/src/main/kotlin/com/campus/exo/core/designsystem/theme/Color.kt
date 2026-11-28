@@ -28,6 +28,7 @@ object CampusPalette {
     val LightOverlayBadgeContent = Color(0xFFFFFFFF)
     val LightError = Color(0xFFC93B3B)
     val LightSuccess = Color(0xFF1F7A4C)
+    val LightGlassSurface = Color(0x8FFFFFFF)
 
     // Dark tokens
     val DarkCanvasBackground = Color(0xFF11141C)
@@ -46,6 +47,7 @@ object CampusPalette {
     val DarkOverlayBadgeContent = Color(0xFFF2F4F8)
     val DarkError = Color(0xFFF27474)
     val DarkSuccess = Color(0xFF5FD194)
+    val DarkGlassSurface = Color(0x8F1B202C)
 }
 
 /**
@@ -69,11 +71,13 @@ data class CampusColorTokens(
     val error: Color,
     val success: Color,
     val tonalControlSurface: Color = CampusPalette.LightTonalControlSurface,
+    val glassSurface: Color = CampusPalette.LightGlassSurface,
 )
 
 internal val LightCampusColors = CampusColorTokens(
     canvasBackground = CampusPalette.LightCanvasBackground,
     tonalControlSurface = CampusPalette.LightTonalControlSurface,
+    glassSurface = CampusPalette.LightGlassSurface,
     cardSurface = CampusPalette.LightCardSurface,
     cardBorder = CampusPalette.LightCardBorder,
     chipSurface = CampusPalette.LightChipSurface,
@@ -93,6 +97,7 @@ internal val LightCampusColors = CampusColorTokens(
 internal val DarkCampusColors = CampusColorTokens(
     canvasBackground = CampusPalette.DarkCanvasBackground,
     tonalControlSurface = CampusPalette.DarkTonalControlSurface,
+    glassSurface = CampusPalette.DarkGlassSurface,
     cardSurface = CampusPalette.DarkCardSurface,
     cardBorder = CampusPalette.DarkCardBorder,
     chipSurface = CampusPalette.DarkChipSurface,

@@ -29,8 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.campus.exo.core.designsystem.components.GlassSurface
 import com.campus.exo.core.designsystem.components.ListingCard
 import com.campus.exo.core.designsystem.components.ModePillRow
 import com.campus.exo.core.designsystem.theme.CampusColors
@@ -188,9 +189,7 @@ fun HomeFeedScreen(
             ) {
                 item(key = "top_bar") {
                     FeedTopBar(
-                        campusLabel = formatCampusDistanceLabel(uiState.activeCampus, uiState.filter.distance),
-                        onMenuClick = onMenuClick,
-                        onCampusClick = onOpenCampusPicker,
+                        onProfileClick = onMenuClick,
                         onNotificationClick = onNotificationClick,
                     )
                 }
@@ -218,14 +217,15 @@ fun HomeFeedScreen(
                         )
                         Box {
                             val selectedCategory = uiState.filter.category ?: "All"
-                            Surface(
+                            GlassSurface(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 40.dp)
                                     .clip(RoundedCornerShape(50))
                                     .semantics { contentDescription = "Category filter" }
                                     .clickable { categoryExpanded = true },
                                 shape = RoundedCornerShape(50),
-                                color = CampusColors.tonalControlSurface,
+                                tintColor = CampusColors.glassSurface,
+                                shadowElevation = 1.dp,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -262,14 +262,15 @@ fun HomeFeedScreen(
                             }
                         }
 
-                        Surface(
+                        GlassSurface(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .semantics { contentDescription = "Open advanced filters" }
                                 .clickable(onClick = onOpenFilterSheet),
                             shape = CircleShape,
-                            color = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.tonalControlSurface,
+                            tintColor = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.glassSurface,
+                            shadowElevation = 1.dp,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -281,7 +282,7 @@ fun HomeFeedScreen(
                             }
                         }
 
-                        Surface(
+                        GlassSurface(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
@@ -290,7 +291,8 @@ fun HomeFeedScreen(
                                 }
                                 .clickable(onClick = onToggleViewMode),
                             shape = CircleShape,
-                            color = CampusColors.tonalControlSurface,
+                            tintColor = CampusColors.glassSurface,
+                            shadowElevation = 1.dp,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -344,10 +346,10 @@ fun HomeFeedScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(50),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = CampusColors.cardSurface,
-                                unfocusedContainerColor = CampusColors.tonalControlSurface.copy(alpha = 0.72f),
+                                focusedContainerColor = CampusColors.cardSurface.copy(alpha = 0.85f),
+                                unfocusedContainerColor = CampusColors.glassSurface,
                                 focusedBorderColor = CampusColors.primaryPill,
-                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
                                 focusedTextColor = CampusColors.textPrimary,
                                 unfocusedTextColor = CampusColors.textPrimary,
                             ),
@@ -436,16 +438,6 @@ fun HomeFeedScreen(
                     }
                 }
             }
-        }
-
-        if (uiState.isCampusPickerVisible) {
-            CampusPickerSheet(
-                campuses = uiState.campuses,
-                selectedCampusId = uiState.filter.campusId,
-                selectedDistance = uiState.filter.distance,
-                onDismiss = onDismissCampusPicker,
-                onApply = onApplyCampusAndDistance,
-            )
         }
 
         if (uiState.isFilterSheetVisible) {
@@ -554,9 +546,10 @@ private fun SwipeListingDeck(
                 style = CampusTypography.chipLabel,
                 color = CampusColors.textSecondary,
             )
-            Surface(
+            GlassSurface(
                 shape = RoundedCornerShape(50),
-                color = CampusColors.tonalControlSurface,
+                tintColor = CampusColors.glassSurface,
+                shadowElevation = 1.dp,
             ) {
                 Text(
                     text = "${minOf(swipedCount + 1, totalCount)} / $totalCount",
@@ -700,13 +693,14 @@ private fun SwipeListingDeck(
                 }
             }
 
-            Surface(
+            GlassSurface(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
                     .clickable(enabled = swipedCount > 0 && !isExiting, onClick = onUndo),
                 shape = CircleShape,
-                color = CampusColors.tonalControlSurface.copy(alpha = if (swipedCount > 0) 1f else 0.45f),
+                tintColor = CampusColors.glassSurface.copy(alpha = if (swipedCount > 0) 0.72f else 0.35f),
+                shadowElevation = 1.dp,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -748,9 +742,7 @@ private fun SwipeListingDeck(
 
 @Composable
 private fun FeedTopBar(
-    campusLabel: String,
-    onMenuClick: () -> Unit,
-    onCampusClick: () -> Unit,
+    onProfileClick: () -> Unit,
     onNotificationClick: () -> Unit,
 ) {
     Row(
@@ -758,64 +750,49 @@ private fun FeedTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = CampusColors.tonalControlSurface,
+        GlassSurface(
+            shape = RoundedCornerShape(50),
+            tintColor = CampusColors.glassSurface,
+            shadowElevation = 2.dp,
         ) {
-            IconButton(
-                onClick = onMenuClick,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Menu,
-                    contentDescription = "Menu",
-                    tint = CampusColors.textPrimary,
-                )
-            }
+            Text(
+                text = "Campus Store",
+                style = CampusTypography.pillLabel,
+                color = CampusColors.textPrimary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
         }
 
-        Surface(
-            modifier = Modifier
-                .defaultMinSize(minHeight = 40.dp)
-                .clip(RoundedCornerShape(50))
-                .clickable(onClick = onCampusClick),
+        GlassSurface(
             shape = RoundedCornerShape(50),
-            color = androidx.compose.ui.graphics.Color.Transparent,
+            tintColor = CampusColors.glassSurface,
+            shadowElevation = 2.dp,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = campusLabel,
-                    style = CampusTypography.pillLabel,
-                    color = CampusColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Switch campus",
-                    tint = CampusColors.textPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-
-        Surface(
-            shape = CircleShape,
-            color = CampusColors.tonalControlSurface,
-        ) {
-            IconButton(
-                onClick = onNotificationClick,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.NotificationsNone,
-                    contentDescription = "Notifications",
-                    tint = CampusColors.textPrimary,
-                )
+                IconButton(
+                    onClick = onNotificationClick,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.NotificationsNone,
+                        contentDescription = "Notifications",
+                        tint = CampusColors.textPrimary,
+                    )
+                }
+                IconButton(
+                    onClick = onProfileClick,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PersonOutline,
+                        contentDescription = "Profile",
+                        tint = CampusColors.textPrimary,
+                    )
+                }
             }
         }
     }
@@ -855,18 +832,6 @@ private fun FeedStatusCard(
             }
         }
     }
-}
-
-private fun formatCampusDistanceLabel(campus: Campus?, distance: DistanceFilter): String {
-    val campusName = campus?.name ?: "Select Campus"
-    val radiusText = when (distance) {
-        DistanceFilter.ALL -> "All"
-        DistanceFilter.WITHIN_500M -> "500m"
-        DistanceFilter.WITHIN_1KM -> "1 km"
-        DistanceFilter.WITHIN_2KM -> "2 km"
-        DistanceFilter.WITHIN_5KM -> "5 km"
-    }
-    return "$campusName · $radiusText"
 }
 
 @Preview(name = "HomeFeed Light", showBackground = true)

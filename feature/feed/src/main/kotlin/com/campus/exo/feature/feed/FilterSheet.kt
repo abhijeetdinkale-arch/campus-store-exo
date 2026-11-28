@@ -280,16 +280,6 @@ fun FilterBottomSheet(
                 }
             }
 
-            FilterSection(title = "Distance from Gate") {
-                DistanceFilter.entries.forEach { distance ->
-                    FilterOptionPill(
-                        label = distance.label,
-                        selected = selectedDistance == distance,
-                        onClick = { selectedDistance = distance },
-                    )
-                }
-            }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -313,7 +303,7 @@ fun FilterBottomSheet(
                             selectedYear,
                             selectedGender,
                             selectedOccupancy,
-                            selectedDistance,
+                            DistanceFilter.ALL,
                         )
                     },
                     shape = RoundedCornerShape(50),
