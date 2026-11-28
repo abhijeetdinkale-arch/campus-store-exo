@@ -4,45 +4,43 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Campus Store editorial palette tokens derived from the Campus Store brand mark
- * (warm cream paper canvas, electric cobalt blue accent, crisp ink black, and clean white cards).
+ * Raw editorial palette constants for Light and Dark modes.
  */
 object CampusPalette {
-    // Brand logo anchors
+    // Brand mark surface tint
     val LogoCreamBackground = Color(0xFFDAD3C9)
-    val LogoCobaltBlue = Color(0xFF0038FF)
 
     // Light tokens
-    val LightCanvasBackground = Color(0xFFEBE7DF)
+    val LightCanvasBackground = Color(0xFFCFD6E4)
     val LightCardSurface = Color(0xFFFFFFFF)
-    val LightCardBorder = Color(0xFFE0DBD1)
-    val LightChipSurface = Color(0xFFE8EEFF)
+    val LightCardBorder = Color(0xFFE6EAF2)
+    val LightChipSurface = Color(0xFFEEF1F6)
     val LightPrimaryPill = Color(0xFF111318)
     val LightOnPrimaryPill = Color(0xFFFFFFFF)
-    val LightAccentCta = Color(0xFF0038FF)
-    val LightOnAccentCta = Color(0xFFFFFFFF)
+    val LightAccentCta = Color(0xFFF6DA8B)
+    val LightOnAccentCta = Color(0xFF111318)
     val LightTextPrimary = Color(0xFF111318)
-    val LightTextSecondary = Color(0xFF565B66)
-    val LightMediaPlaceholder = Color(0xFFE2DFD7)
-    val LightOverlayBadgeBackground = Color(0xE6111318)
+    val LightTextSecondary = Color(0xFF5E6472)
+    val LightMediaPlaceholder = Color(0xFFE4E9F2)
+    val LightOverlayBadgeBackground = Color(0xD9111318)
     val LightOverlayBadgeContent = Color(0xFFFFFFFF)
     val LightError = Color(0xFFC93B3B)
     val LightSuccess = Color(0xFF1F7A4C)
 
     // Dark tokens
-    val DarkCanvasBackground = Color(0xFF0E1118)
-    val DarkCardSurface = Color(0xFF171B24)
-    val DarkCardBorder = Color(0xFF262D3D)
-    val DarkChipSurface = Color(0xFF1F273B)
+    val DarkCanvasBackground = Color(0xFF11141C)
+    val DarkCardSurface = Color(0xFF1B202C)
+    val DarkCardBorder = Color(0xFF2A3142)
+    val DarkChipSurface = Color(0xFF252B3B)
     val DarkPrimaryPill = Color(0xFFF2F4F8)
     val DarkOnPrimaryPill = Color(0xFF111318)
-    val DarkAccentCta = Color(0xFF3366FF)
-    val DarkOnAccentCta = Color(0xFFFFFFFF)
-    val DarkTextPrimary = Color(0xFFF4F6FA)
-    val DarkTextSecondary = Color(0xFFA0AABF)
-    val DarkMediaPlaceholder = Color(0xFF1E2433)
-    val DarkOverlayBadgeBackground = Color(0xE60E1118)
-    val DarkOverlayBadgeContent = Color(0xFFF4F6FA)
+    val DarkAccentCta = Color(0xFFE8C975)
+    val DarkOnAccentCta = Color(0xFF111318)
+    val DarkTextPrimary = Color(0xFFF2F4F8)
+    val DarkTextSecondary = Color(0xFF9AA3B5)
+    val DarkMediaPlaceholder = Color(0xFF252B3B)
+    val DarkOverlayBadgeBackground = Color(0xD911141C)
+    val DarkOverlayBadgeContent = Color(0xFFF2F4F8)
     val DarkError = Color(0xFFF27474)
     val DarkSuccess = Color(0xFF5FD194)
 }

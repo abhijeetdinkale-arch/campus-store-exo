@@ -132,30 +132,37 @@ fun LoginScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CampusPalette.LogoCreamBackground)
+            .background(CampusColors.canvasBackground)
             .statusBarsPadding()
             .imePadding(),
     ) {
-        // Foodsy-style top hero stage showcasing the Campus Store logo on warm cream
+        // Foodsy-style top hero stage on editorial slate canvas
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Image(
-                painter = painterResource(id = DesignSystemR.drawable.campus_store_logo),
-                contentDescription = "Campus Store logo",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .height(88.dp)
-                    .fillMaxWidth(0.68f),
-            )
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = CampusPalette.LogoCreamBackground,
+                border = BorderStroke(1.dp, CampusColors.cardBorder),
+            ) {
+                Image(
+                    painter = painterResource(id = DesignSystemR.drawable.campus_store_logo),
+                    contentDescription = "Campus Store logo",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .height(82.dp)
+                        .fillMaxWidth(0.58f)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
             Text(
                 text = "Campus essentials, rentals & nearby stays",
                 style = CampusTypography.subtitle,
-                color = CampusPalette.LightTextPrimary.copy(alpha = 0.78f),
+                color = CampusColors.textSecondary,
             )
         }
 
@@ -609,12 +616,16 @@ private fun AuthMethodsCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 46.dp),
                 shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, CampusColors.accentCta),
+                border = BorderStroke(1.dp, CampusColors.cardBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = CampusColors.chipSurface,
+                    contentColor = CampusColors.textPrimary,
+                ),
             ) {
                 Text(
                     text = "Continue without login",
                     style = CampusTypography.pillLabel,
-                    color = CampusColors.accentCta,
+                    color = CampusColors.textPrimary,
                 )
             }
     }
