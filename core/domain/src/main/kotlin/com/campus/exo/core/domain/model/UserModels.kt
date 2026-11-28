@@ -172,4 +172,9 @@ sealed interface AuthState {
     data object Unauthenticated : AuthState
     data class NeedsOnboarding(val userId: String, val email: String? = null) : AuthState
     data class Authenticated(val profile: Profile) : AuthState
+    data class Error(
+        val message: String,
+        val userId: String? = null,
+        val email: String? = null,
+    ) : AuthState
 }

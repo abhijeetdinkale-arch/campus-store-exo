@@ -43,16 +43,49 @@ class AuthRepositoryImpl @Inject constructor(
                         }
                         is RemoteSessionState.Authenticated -> {
                             val currentCached = cachedProfile.value?.takeIf { it.id == session.userId }
-                            val profile = currentCached ?: authRemoteDataSource.fetchProfile(session.userId)
-                                .getOrNull()
-                                ?.toDomain()
-                                ?.also { cachedProfile.value = it }
-
-                            if (profile != null && profile.isOnboarded) {
-                                emit(AuthState.Authenticated(profile))
-                            } else {
-                                emit(AuthState.NeedsOnboarding(userId = session.userId, email = session.email))
+                            if (currentCached != null) {
+                                if (currentCached.isOnboarded) {
+                                    emit(AuthState.Authenticated(currentCached))
+                                } else {
+                                    emit(AuthState.NeedsOnboarding(userId = session.userId, email = session.email))
+                                }
+                                return@flow
                             }
+
+                            val profileResult = authRemoteDataSource.fetchProfile(session.userId)
+                            profileResult.fold(
+                                onSuccess = { dto ->
+                                    if (dto == null) {
+                                        emit(
+                                            AuthState.NeedsOnboarding(
+                                                userId = session.userId,
+                                                email = session.email,
+                                            ),
+                                        )
+                                    } else {
+                                        val profile = dto.toDomain().also { cachedProfile.value = it }
+                                        if (profile.isOnboarded) {
+                                            emit(AuthState.Authenticated(profile))
+                                        } else {
+                                            emit(
+                                                AuthState.NeedsOnboarding(
+                                                    userId = session.userId,
+                                                    email = session.email,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                onFailure = { error ->
+                                    emit(
+                                        AuthState.Error(
+                                            message = error.message ?: "Unable to verify user profile",
+                                            userId = session.userId,
+                                            email = session.email,
+                                        ),
+                                    )
+                                },
+                            )
                         }
                     }
                 }

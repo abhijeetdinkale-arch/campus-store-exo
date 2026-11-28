@@ -65,6 +65,7 @@ interface ChatRemoteDataSource {
     suspend fun fetchConversations(userId: String): Result<List<ConversationDto>>
     fun observeConversationChanges(userId: String): Flow<Unit>
     fun observeMessages(conversationId: String): Flow<MessageDto>
+    fun observeOffers(conversationId: String): Flow<OfferDto>
     suspend fun fetchMessages(conversationId: String): Result<List<MessageDto>>
     suspend fun getOrCreateConversation(listingId: String, buyerId: String, sellerId: String): Result<String>
     suspend fun sendTextMessage(conversationId: String, senderId: String, body: String): Result<MessageDto>

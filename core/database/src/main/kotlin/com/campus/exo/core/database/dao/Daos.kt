@@ -62,12 +62,30 @@ interface ListingDao {
     @Query("DELETE FROM listings WHERE campus_id = :campusId")
     suspend fun deleteByCampus(campusId: String)
 
+    @Query("DELETE FROM listings WHERE campus_id = :campusId AND status IN ('ACTIVE', 'RESERVED')")
+    suspend fun deleteFeedCacheForCampus(campusId: String)
+
+    @Query("DELETE FROM listings WHERE owner_id = :ownerId")
+    suspend fun deleteByOwner(ownerId: String)
+
     @Query("DELETE FROM listings WHERE id = :listingId")
     suspend fun deleteById(listingId: String)
 
     @Transaction
     suspend fun replaceForCampus(campusId: String, listings: List<ListingEntity>) {
         deleteByCampus(campusId)
+        upsertAll(listings)
+    }
+
+    @Transaction
+    suspend fun replaceFeedForCampus(campusId: String, listings: List<ListingEntity>) {
+        deleteFeedCacheForCampus(campusId)
+        upsertAll(listings)
+    }
+
+    @Transaction
+    suspend fun replaceForOwner(ownerId: String, listings: List<ListingEntity>) {
+        deleteByOwner(ownerId)
         upsertAll(listings)
     }
 }

@@ -68,7 +68,7 @@ class ChatRepositoryImpl @Inject constructor(
 
     override fun observeMessages(conversationId: String): Flow<List<ChatMessage>> = flow {
         coroutineScope {
-            val syncJob = launch {
+            val msgSyncJob = launch {
                 chatRemoteDataSource.fetchMessages(conversationId).getOrNull()?.let { remoteMessages ->
                     val offers = remoteMessages.mapNotNull { it.offer?.toDomain() }.associateBy { it.id }
                     if (offers.isNotEmpty()) {
@@ -77,10 +77,21 @@ class ChatRepositoryImpl @Inject constructor(
                     chatCacheDao.upsertMessages(remoteMessages.map { it.toDomain().toEntity() })
                 }
                 chatRemoteDataSource.observeMessages(conversationId).collect { incoming ->
-                    incoming.offer?.toDomain()?.let { offer ->
-                        hydratedOffers.update { existing -> existing + (offer.id to offer) }
+                    val hydratedOffer = incoming.offer?.toDomain()
+                        ?: incoming.offerId?.let { offerId ->
+                            hydratedOffers.value[offerId]
+                                ?: chatRemoteDataSource.getOfferById(offerId).getOrNull()?.toDomain()
+                        }
+                    if (hydratedOffer != null) {
+                        hydratedOffers.update { existing -> existing + (hydratedOffer.id to hydratedOffer) }
                     }
                     chatCacheDao.upsertMessage(incoming.toDomain().toEntity())
+                }
+            }
+            val offerSyncJob = launch {
+                chatRemoteDataSource.observeOffers(conversationId).collect { offerDto ->
+                    val offer = offerDto.toDomain()
+                    hydratedOffers.update { existing -> existing + (offer.id to offer) }
                 }
             }
 
@@ -98,7 +109,8 @@ class ChatRepositoryImpl @Inject constructor(
                     },
                 )
             } finally {
-                syncJob.cancel()
+                msgSyncJob.cancel()
+                offerSyncJob.cancel()
             }
         }
     }

@@ -50,6 +50,7 @@ interface ListingRepository {
     fun observeDrafts(): Flow<List<DraftListing>>
 
     suspend fun refreshFeed(filter: FeedFilter): Result<Unit>
+    suspend fun refreshMyListings(): Result<Unit>
     suspend fun getListingDetail(listingId: String): Result<ListingDetail>
     suspend fun toggleBookmark(listingId: String): Result<Boolean>
     suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String>

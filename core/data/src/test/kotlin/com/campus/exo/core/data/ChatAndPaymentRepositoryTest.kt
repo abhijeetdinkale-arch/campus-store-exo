@@ -34,9 +34,10 @@ import com.campus.exo.core.network.dto.TransactionDto
 import com.campus.exo.core.network.dto.VendorAdPaymentDto
 import com.campus.exo.core.network.dto.VendorAdPaymentInsertDto
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
+import app.cash.turbine.test
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -210,6 +211,55 @@ class ChatAndPaymentRepositoryTest {
         assertEquals("campusmarket@upi", config.adminUpiVpa)
     }
 
+    @Test
+    fun observeMessages_hydratesOfferOnLiveInsert_andPropagatesOfferStatusUpdates() = runTest {
+        authRemote.userId = "seller-1"
+        chatRemote.offers["offer-live"] = offerDto(
+            id = "offer-live",
+            listingId = "l-1",
+            buyerId = "buyer-1",
+            sellerId = "seller-1",
+            status = OfferStatus.PENDING,
+        )
+
+        chatRepository.observeMessages("conv-1").test {
+            assertEquals(emptyList<String>(), awaitItem().map { it.id })
+
+            // Live Realtime insert on messages table arrives WITHOUT nested offer payload.
+            chatRemote.liveMessages.emit(
+                MessageDto(
+                    id = "msg-live-1",
+                    conversationId = "conv-1",
+                    senderId = "buyer-1",
+                    msgType = MsgType.OFFER.name,
+                    body = "Offer ₹500",
+                    offerId = "offer-live",
+                    createdAt = "2026-11-28T10:05:00Z",
+                    offer = null,
+                ),
+            )
+
+            // Wait until message is emitted with hydrated Offer attached.
+            var withOffer = awaitItem()
+            if (withOffer.isEmpty() || withOffer.first().offer == null) {
+                withOffer = awaitItem()
+            }
+            assertEquals(1, withOffer.size)
+            assertEquals("msg-live-1", withOffer.first().id)
+            assertNotNull(withOffer.first().offer)
+            assertEquals(OfferStatus.PENDING, withOffer.first().offer?.status)
+
+            // Live Realtime update on offers table changes status to COUNTERED.
+            chatRemote.liveOffers.emit(
+                chatRemote.offers.getValue("offer-live").copy(status = OfferStatus.COUNTERED.name),
+            )
+
+            val updated = awaitItem()
+            assertEquals(OfferStatus.COUNTERED, updated.first().offer?.status)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun listingDto(
         id: String,
         type: ListingType,
@@ -264,6 +314,8 @@ class ChatAndPaymentRepositoryTest {
         val listings = linkedMapOf<String, ListingDto>()
         val offers = linkedMapOf<String, OfferDto>()
         val transactions = linkedMapOf<String, TransactionDto>()
+        val liveMessages = MutableSharedFlow<MessageDto>(extraBufferCapacity = 16)
+        val liveOffers = MutableSharedFlow<OfferDto>(extraBufferCapacity = 16)
         var lastRequestedTransactionColumns: List<String> = emptyList()
         private var txCounter = 0
 
@@ -271,7 +323,8 @@ class ChatAndPaymentRepositoryTest {
             Result.success(emptyList())
 
         override fun observeConversationChanges(userId: String): Flow<Unit> = emptyFlow()
-        override fun observeMessages(conversationId: String): Flow<MessageDto> = emptyFlow()
+        override fun observeMessages(conversationId: String): Flow<MessageDto> = liveMessages
+        override fun observeOffers(conversationId: String): Flow<OfferDto> = liveOffers
         override suspend fun fetchMessages(conversationId: String): Result<List<MessageDto>> =
             Result.success(emptyList())
 

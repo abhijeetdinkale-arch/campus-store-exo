@@ -31,6 +31,7 @@ import com.campus.exo.core.network.datasource.ListingRemoteDataSource
 import com.campus.exo.core.network.dto.ListingDto
 import com.campus.exo.core.network.dto.ListingUpdateDto
 import com.campus.exo.core.network.dto.ReportInsertDto
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -105,15 +107,22 @@ class ListingRepositoryImpl @Inject constructor(
             emit(emptyList())
             return@flow
         }
-        emitAll(
-            combine(
-                listingDao.observeByOwner(userId),
-                bookmarkDao.observeBookmarkIds(userId),
-            ) { entities, bookmarkIds ->
-                val bookmarked = bookmarkIds.toHashSet()
-                entities.map { it.toDomainSummary(isBookmarked = it.id in bookmarked) }
-            },
-        )
+        coroutineScope {
+            val syncJob = launch { refreshMyListings() }
+            try {
+                emitAll(
+                    combine(
+                        listingDao.observeByOwner(userId),
+                        bookmarkDao.observeBookmarkIds(userId),
+                    ) { entities, bookmarkIds ->
+                        val bookmarked = bookmarkIds.toHashSet()
+                        entities.map { it.toDomainSummary(isBookmarked = it.id in bookmarked) }
+                    },
+                )
+            } finally {
+                syncJob.cancel()
+            }
+        }
     }
 
     override fun observeListingDetail(listingId: String): Flow<ListingDetail?> {
@@ -161,7 +170,7 @@ class ListingRepositoryImpl @Inject constructor(
         val dtos = remoteListingsResult.getOrElse { return Result.failure(it) }
 
         val entities = dtos.map { it.toCachedEntity(listingRemoteDataSource::resolveListingImageUrl) }
-        listingDao.replaceForCampus(filter.campusId, entities)
+        listingDao.replaceFeedForCampus(filter.campusId, entities)
 
         val remoteBookmarks = listingRemoteDataSource.fetchUserBookmarks(userId).getOrNull()
         if (remoteBookmarks != null) {
@@ -181,6 +190,16 @@ class ListingRepositoryImpl @Inject constructor(
                 }
             }
         }
+        return Result.success(Unit)
+    }
+
+    override suspend fun refreshMyListings(): Result<Unit> {
+        val userId = authRemoteDataSource.currentUserId()
+            ?: return Result.failure(IllegalStateException("Authentication required"))
+        val dtos = listingRemoteDataSource.fetchMyListings(userId)
+            .getOrElse { return Result.failure(it) }
+        val entities = dtos.map { it.toCachedEntity(listingRemoteDataSource::resolveListingImageUrl) }
+        listingDao.replaceForOwner(userId, entities)
         return Result.success(Unit)
     }
 

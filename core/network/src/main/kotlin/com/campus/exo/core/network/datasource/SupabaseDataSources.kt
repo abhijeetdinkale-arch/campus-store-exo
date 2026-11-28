@@ -36,9 +36,11 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.HasRecord
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.decodeRecordOrNull
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.storage
@@ -381,6 +383,32 @@ class SupabaseChatRemoteDataSource @Inject constructor(
                     runCatching { action.decodeRecord<MessageDto>() }
                         .getOrNull()
                         ?.let { trySend(it) }
+                }
+            }
+            runCatching { channel.subscribe() }
+            awaitClose {
+                collectorJob.cancel()
+                launch { runCatching { client.realtime.removeChannel(channel) } }
+            }
+        }
+    }
+
+    override fun observeOffers(conversationId: String): Flow<OfferDto> {
+        val client = supabaseProvider.clientOrNull ?: return emptyFlow()
+        return callbackFlow {
+            val channel = client.realtime.channel("offers_$conversationId")
+            val changes = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "offers"
+                filter("conversation_id", FilterOperator.EQ, conversationId)
+            }
+            val collectorJob = launch {
+                changes.collect { action ->
+                    val record = (action as? HasRecord)?.let {
+                        runCatching { it.decodeRecordOrNull<OfferDto>() }.getOrNull()
+                    }
+                    if (record != null) {
+                        trySend(record)
+                    }
                 }
             }
             runCatching { channel.subscribe() }

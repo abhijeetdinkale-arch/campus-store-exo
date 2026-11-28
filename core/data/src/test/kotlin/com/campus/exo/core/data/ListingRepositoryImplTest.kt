@@ -237,6 +237,57 @@ class ListingRepositoryImplTest {
         assertEquals(1, uploadScheduler.enqueuedDraftIds.size)
     }
 
+    @Test
+    fun refreshFeed_preservesOwnerNonFeedListings_andObserveMyListingsTriggersFetchMyListings() = runTest {
+        authRemote.userId = "owner-1"
+        val ownerListings = listOf(
+            sampleListingDto("mine-active", "campus-a", ListingType.P2P_SELL, "Active Item", 10_000L, PriceUnit.ITEM)
+                .copy(status = ListingStatus.ACTIVE.name),
+            sampleListingDto("mine-pending", "campus-a", ListingType.VENDOR_ROOM, "Pending Room", 500_000L, PriceUnit.MONTH)
+                .copy(status = ListingStatus.PENDING_REVIEW.name),
+            sampleListingDto("mine-rented", "campus-a", ListingType.P2P_RENT, "Rented Camera", 30_000L, PriceUnit.DAY)
+                .copy(status = ListingStatus.RENTED_OUT.name),
+            sampleListingDto("mine-expired", "campus-a", ListingType.P2P_SELL, "Expired Book", 15_000L, PriceUnit.ITEM)
+                .copy(status = ListingStatus.EXPIRED.name),
+            sampleListingDto("mine-rejected", "campus-a", ListingType.VENDOR_BIKE, "Rejected Bike", 80_000L, PriceUnit.DAY)
+                .copy(status = ListingStatus.REJECTED.name),
+        )
+        val otherFeedListing = sampleListingDto(
+            id = "other-active",
+            campusId = "campus-a",
+            listingType = ListingType.P2P_SELL,
+            title = "Other Active",
+            pricePaise = 20_000L,
+            priceUnit = PriceUnit.ITEM,
+            ownerId = "owner-2",
+        )
+        listingRemote.listings = ownerListings + otherFeedListing
+
+        // Observing my listings must trigger fetchMyListings(ownerId) and populate all 5 owner rows.
+        repository.observeMyListings().test {
+            var latest = awaitItem()
+            if (latest.isEmpty()) {
+                latest = awaitItem()
+            }
+            assertEquals(1, listingRemote.fetchMyListingsCalls)
+            assertEquals(
+                setOf("mine-active", "mine-pending", "mine-rented", "mine-expired", "mine-rejected"),
+                latest.map { it.id }.toSet(),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        // Now run refreshFeed (which fetches only ACTIVE/RESERVED feed rows).
+        assertTrue(repository.refreshFeed(FeedFilter(campusId = "campus-a")).isSuccess)
+
+        // All non-feed owner statuses must still be retained in Room!
+        val afterRefresh = listingDao.observeByOwner("owner-1").first()
+        assertEquals(
+            setOf("mine-active", "mine-pending", "mine-rented", "mine-expired", "mine-rejected"),
+            afterRefresh.map { it.id }.toSet(),
+        )
+    }
+
     private fun sampleListingDto(
         id: String,
         campusId: String,
@@ -247,9 +298,10 @@ class ListingRepositoryImplTest {
         isBoosted: Boolean = false,
         distanceMeters: Int = 250,
         attributes: Map<String, String> = emptyMap(),
+        ownerId: String = "owner-1",
     ): ListingDto = ListingDto(
         id = id,
-        ownerId = "owner-1",
+        ownerId = ownerId,
         campusId = campusId,
         listingType = listingType.name,
         category = if (listingType.isVendor) "Rooms" else "Books",
@@ -275,7 +327,7 @@ class ListingRepositoryImplTest {
             ),
         ),
         owner = ProfileDto(
-            id = "owner-1",
+            id = ownerId,
             campusId = campusId,
             role = if (listingType.isVendor) UserRole.VENDOR.name else UserRole.STUDENT.name,
             fullName = "Owner One",
@@ -313,12 +365,20 @@ class ListingRepositoryImplTest {
     private class FakeListingRemoteDataSource : ListingRemoteDataSource {
         var listings: List<ListingDto> = emptyList()
         var bookmarks: MutableSet<Pair<String, String>> = mutableSetOf()
+        var fetchMyListingsCalls: Int = 0
 
         override suspend fun fetchCampusListings(campusId: String): Result<List<ListingDto>> =
-            Result.success(listings.filter { it.campusId == campusId })
+            Result.success(
+                listings.filter {
+                    it.campusId == campusId &&
+                        (it.status == ListingStatus.ACTIVE.name || it.status == ListingStatus.RESERVED.name)
+                },
+            )
 
-        override suspend fun fetchMyListings(ownerId: String): Result<List<ListingDto>> =
-            Result.success(listings.filter { it.ownerId == ownerId })
+        override suspend fun fetchMyListings(ownerId: String): Result<List<ListingDto>> {
+            fetchMyListingsCalls += 1
+            return Result.success(listings.filter { it.ownerId == ownerId })
+        }
 
         override suspend fun fetchUserBookmarks(userId: String): Result<List<BookmarkDto>> =
             Result.success(

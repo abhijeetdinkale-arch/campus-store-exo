@@ -9,6 +9,7 @@ import com.campus.exo.core.database.entity.CachedMessageEntity
 import com.campus.exo.core.database.entity.DraftListingEntity
 import com.campus.exo.core.database.entity.ListingEntity
 import com.campus.exo.core.domain.model.DraftUploadState
+import com.campus.exo.core.domain.model.ListingStatus
 import com.campus.exo.core.domain.model.ListingType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,18 @@ internal class InMemoryListingDao : ListingDao {
         rows.update { existing -> existing.filterValues { it.campusId != campusId } }
     }
 
+    override suspend fun deleteFeedCacheForCampus(campusId: String) {
+        rows.update { existing ->
+            existing.filterValues { entity ->
+                !(entity.campusId == campusId && (entity.status == ListingStatus.ACTIVE || entity.status == ListingStatus.RESERVED))
+            }
+        }
+    }
+
+    override suspend fun deleteByOwner(ownerId: String) {
+        rows.update { existing -> existing.filterValues { it.ownerId != ownerId } }
+    }
+
     override suspend fun deleteById(listingId: String) {
         rows.update { existing -> existing - listingId }
     }
@@ -66,6 +79,16 @@ internal class InMemoryListingDao : ListingDao {
         rows.update { existing ->
             existing.filterValues { it.campusId != campusId } + listings.associateBy { it.id }
         }
+    }
+
+    override suspend fun replaceFeedForCampus(campusId: String, listings: List<ListingEntity>) {
+        deleteFeedCacheForCampus(campusId)
+        upsertAll(listings)
+    }
+
+    override suspend fun replaceForOwner(ownerId: String, listings: List<ListingEntity>) {
+        deleteByOwner(ownerId)
+        upsertAll(listings)
     }
 }
 
