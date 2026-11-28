@@ -76,7 +76,6 @@ class ListingCardTest {
         composeRule.onNodeWithText("CLRS Algorithms 4th Edition").assertIsDisplayed()
         composeRule.onNodeWithText("Hostel 4 · 350 m").assertIsDisplayed()
         composeRule.onNodeWithText("₹650").assertIsDisplayed()
-        composeRule.onNodeWithText("2nd Yr · CSE").assertIsDisplayed()
 
         // Condition + first 5 attributes = 6 chips max; overflow attributes must not render.
         composeRule.onNodeWithText("Like New").assertIsDisplayed()
@@ -127,7 +126,6 @@ class ListingCardTest {
         composeRule.onNodeWithText("Sunview Residency Single Room").assertIsDisplayed()
         composeRule.onNodeWithText("North Gate · 1.4 km").assertIsDisplayed()
         composeRule.onNodeWithText("₹8,500/mo").assertIsDisplayed()
-        composeRule.onNodeWithText("Verified Host").assertIsDisplayed()
         composeRule.onNodeWithText("AC: Yes").assertIsDisplayed()
         composeRule.onNodeWithText("Single").assertIsDisplayed()
     }

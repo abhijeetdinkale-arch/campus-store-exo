@@ -26,8 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PersonOutline
@@ -61,21 +62,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.campus.exo.core.designsystem.components.GlassSurface
 import com.campus.exo.core.designsystem.components.ListingCard
 import com.campus.exo.core.designsystem.components.ModePillRow
+import com.campus.exo.core.designsystem.components.SpecChip
+import com.campus.exo.core.domain.util.MoneyUtils
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import com.campus.exo.core.designsystem.theme.CampusColors
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.designsystem.theme.CampusTypography
@@ -132,6 +142,7 @@ fun HomeFeedRoute(
         onSwipeSave = viewModel::swipeSave,
         onUndoSwipe = viewModel::undoSwipe,
         onResetDeck = viewModel::resetDeck,
+        onBookmarkClick = viewModel::toggleBookmark,
         modifier = modifier,
     )
 }
@@ -169,6 +180,7 @@ fun HomeFeedScreen(
     onSwipeSave: (ListingSummary) -> Unit = {},
     onUndoSwipe: () -> Unit = {},
     onResetDeck: () -> Unit = {},
+    onBookmarkClick: (String) -> Unit = {},
 ) {
     var categoryExpanded by remember { mutableStateOf(false) }
 
@@ -213,8 +225,31 @@ fun HomeFeedScreen(
                     ) {
                         ModePillRow(
                             selectedMode = uiState.filter.mode,
-                            onSelectMode = onModeSelected,
+                            onSelectMode = { mode ->
+                                if (uiState.filter.category == "Rooms / PG") {
+                                    onCategorySelected("All")
+                                }
+                                onModeSelected(mode)
+                            },
                         )
+
+                        val isRoomsActive = uiState.filter.category == "Rooms / PG"
+                        Surface(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onCategorySelected(if (isRoomsActive) "All" else "Rooms / PG") },
+                            shape = RoundedCornerShape(50),
+                            color = if (isRoomsActive) CampusColors.primaryPill else CampusColors.tonalControlSurface,
+                        ) {
+                            Text(
+                                text = "Rent Rooms",
+                                style = CampusTypography.pillLabel,
+                                color = if (isRoomsActive) CampusColors.onPrimaryPill else CampusColors.textPrimary,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            )
+                        }
                         Box {
                             val selectedCategory = uiState.filter.category ?: "All"
                             GlassSurface(
@@ -412,6 +447,16 @@ fun HomeFeedScreen(
                         }
                     }
 
+                    uiState.filter.category == "Rooms / PG" -> {
+                        item(key = "rooms_section") {
+                            RoomsSection(
+                                rooms = uiState.listings,
+                                onListingClick = onListingClick,
+                                onBookmarkClick = onBookmarkClick,
+                            )
+                        }
+                    }
+
                     uiState.isSwipeDeckMode -> {
                         item(key = "swipe_deck") {
                             SwipeListingDeck(
@@ -527,14 +572,13 @@ private fun SwipeListingDeck(
     val topListing = listings.first()
     val nextListing = listings.getOrNull(1)
     val scope = rememberCoroutineScope()
-    val swipeThresholdPx = with(LocalDensity.current) { 110.dp.toPx() }
+    val swipeThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
     val flyOutPx = with(LocalDensity.current) { 420.dp.toPx() }
     val offsetX = remember(topListing.id) { Animatable(0f) }
-    var isExiting by remember(topListing.id) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -546,17 +590,41 @@ private fun SwipeListingDeck(
                 style = CampusTypography.chipLabel,
                 color = CampusColors.textSecondary,
             )
-            GlassSurface(
-                shape = RoundedCornerShape(50),
-                tintColor = CampusColors.glassSurface,
-                shadowElevation = 1.dp,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "${minOf(swipedCount + 1, totalCount)} / $totalCount",
-                    style = CampusTypography.chipLabel,
-                    color = CampusColors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
+                GlassSurface(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .semantics { contentDescription = "Undo swipe" }
+                        .clickable(enabled = swipedCount > 0, onClick = onUndo),
+                    shape = CircleShape,
+                    tintColor = CampusColors.glassSurface.copy(alpha = if (swipedCount > 0) 0.78f else 0.35f),
+                    shadowElevation = 1.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Replay,
+                            contentDescription = null,
+                            tint = CampusColors.textPrimary.copy(alpha = if (swipedCount > 0) 1f else 0.4f),
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
+                GlassSurface(
+                    shape = RoundedCornerShape(50),
+                    tintColor = CampusColors.glassSurface,
+                    shadowElevation = 1.dp,
+                ) {
+                    Text(
+                        text = "${minOf(swipedCount + 1, totalCount)} / $totalCount",
+                        style = CampusTypography.chipLabel,
+                        color = CampusColors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
 
@@ -566,13 +634,13 @@ private fun SwipeListingDeck(
                     modifier = Modifier
                         .fillMaxWidth()
                         .graphicsLayer {
-                            scaleX = 0.94f
-                            scaleY = 0.94f
-                            translationY = 16.dp.toPx()
-                            alpha = 0.72f
+                            scaleX = 0.95f
+                            scaleY = 0.95f
+                            translationY = 14.dp.toPx()
+                            alpha = 0.76f
                         },
                 ) {
-                    ListingCard(
+                    TallSwipeShoppingCard(
                         listing = nextListing,
                         onDetailsClick = {},
                     )
@@ -614,10 +682,10 @@ private fun SwipeListingDeck(
                         }
                         .graphicsLayer {
                             translationX = offsetX.value
-                            rotationZ = (offsetX.value / 28f).coerceIn(-12f, 12f)
+                            rotationZ = (offsetX.value / 26f).coerceIn(-12f, 12f)
                         },
                 ) {
-                    ListingCard(
+                    TallSwipeShoppingCard(
                         listing = topListing,
                         onDetailsClick = onDetailsClick,
                     )
@@ -629,14 +697,14 @@ private fun SwipeListingDeck(
                             color = CampusColors.success.copy(alpha = 0.92f),
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .padding(16.dp)
+                                .padding(18.dp)
                                 .graphicsLayer { alpha = swipeProgress },
                         ) {
                             Text(
                                 text = "SAVE",
                                 style = CampusTypography.pillLabel,
                                 color = CampusColors.overlayBadgeContent,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                             )
                         }
                     } else if (offsetX.value < -20f) {
@@ -645,95 +713,224 @@ private fun SwipeListingDeck(
                             color = CampusColors.error.copy(alpha = 0.92f),
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(16.dp)
+                                .padding(18.dp)
                                 .graphicsLayer { alpha = swipeProgress },
                         ) {
                             Text(
                                 text = "PASS",
                                 style = CampusTypography.pillLabel,
                                 color = CampusColors.overlayBadgeContent,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TallSwipeShoppingCard(
+    listing: ListingSummary,
+    onDetailsClick: (String) -> Unit,
+) {
+    val imageUrl = listing.thumbnailUrl?.takeIf { it.isNotBlank() }
+        ?: listing.imageUrls.firstOrNull { it.isNotBlank() }
+    val distanceLabel = if (listing.distanceMeters >= 1000) {
+        "${"%.1f".format(listing.distanceMeters / 1000.0)} km"
+    } else {
+        "${listing.distanceMeters}m"
+    }
+    val typeTag = when (listing.listingType) {
+        ListingType.P2P_SELL -> "Buy Item"
+        ListingType.P2P_RENT -> "Peer Rent"
+        ListingType.VENDOR_ROOM -> "Rent Room"
+        ListingType.VENDOR_BIKE -> "Bike Rent"
+        ListingType.VENDOR_CAR -> "Car Rent"
+        ListingType.VENDOR_SERVICE -> "Campus Service"
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(448.dp),
+        shape = RoundedCornerShape(30.dp),
+        color = CampusColors.cardSurface,
+        border = BorderStroke(1.dp, CampusColors.cardBorder),
+        shadowElevation = 6.dp,
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Large rectangular upper photo hero (~60% of card)
+            Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = !isExiting) {
-                        isExiting = true
-                        scope.launch {
-                            offsetX.animateTo(-flyOutPx, tween(180))
-                            onPass(topListing.id)
-                        }
-                    },
-                shape = CircleShape,
-                color = CampusColors.cardSurface,
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
-                shadowElevation = 2.dp,
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(CampusColors.mediaPlaceholder),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Pass listing",
-                        tint = CampusColors.textPrimary,
-                        modifier = Modifier.size(24.dp),
+                if (imageUrl != null) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = listing.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = listing.category,
+                            style = CampusTypography.cardTitle,
+                            color = CampusColors.textSecondary,
+                        )
+                    }
+                }
+
+                // Bottom subtle scrim
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(68.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.24f)),
+                            ),
+                        ),
+                )
+
+                // Listing type glass pill top-right
+                GlassSurface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp),
+                    shape = RoundedCornerShape(50),
+                    tintColor = CampusColors.cardSurface.copy(alpha = 0.84f),
+                    shadowElevation = 1.dp,
+                ) {
+                    Text(
+                        text = typeTag,
+                        style = CampusTypography.badgeLabel,
+                        color = CampusColors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+
+                // Location glass pill bottom-left
+                GlassSurface(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(14.dp),
+                    shape = RoundedCornerShape(50),
+                    tintColor = CampusColors.cardSurface.copy(alpha = 0.88f),
+                    shadowElevation = 2.dp,
+                ) {
+                    Text(
+                        text = "${listing.meetupOrArea} · $distanceLabel",
+                        style = CampusTypography.chipLabel,
+                        color = CampusColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
 
-            GlassSurface(
+            // Bold price + large product title info footer
+            Column(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = swipedCount > 0 && !isExiting, onClick = onUndo),
-                shape = CircleShape,
-                tintColor = CampusColors.glassSurface.copy(alpha = if (swipedCount > 0) 0.72f else 0.35f),
-                shadowElevation = 1.dp,
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Replay,
-                        contentDescription = "Undo swipe",
-                        tint = CampusColors.textPrimary.copy(alpha = if (swipedCount > 0) 1f else 0.45f),
-                        modifier = Modifier.size(20.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
+                        style = CampusTypography.displayGreeting.copy(
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        ),
+                        color = CampusColors.textPrimary,
+                        maxLines = 1,
                     )
-                }
-            }
-
-            Surface(
-                modifier = Modifier
-                    .size(54.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = !isExiting) {
-                        isExiting = true
-                        scope.launch {
-                            offsetX.animateTo(flyOutPx, tween(180))
-                            onSave(topListing)
+                    if (listing.isNegotiable) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = CampusColors.accentCta,
+                        ) {
+                            Text(
+                                text = "Negotiable",
+                                style = CampusTypography.badgeLabel,
+                                color = CampusColors.onAccentCta,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
                         }
-                    },
-                shape = CircleShape,
-                color = CampusColors.accentCta,
-                shadowElevation = 2.dp,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = "Save listing",
-                        tint = CampusColors.onAccentCta,
-                        modifier = Modifier.size(24.dp),
-                    )
+                    }
+                }
+
+                Text(
+                    text = listing.title,
+                    style = CampusTypography.cardTitle.copy(
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = CampusColors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listing.condition?.let { SpecChip(text = it.label) }
+                        listing.attributes.entries.take(2).forEach { (k, v) ->
+                            if (v.isNotBlank()) SpecChip(text = "$k: $v")
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(8.dp))
+
+                    Surface(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(RoundedCornerShape(50))
+                            .clickable(role = Role.Button) { onDetailsClick(listing.id) },
+                        shape = RoundedCornerShape(50),
+                        color = CampusColors.accentCta,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Details",
+                                style = CampusTypography.pillLabel,
+                                color = CampusColors.onAccentCta,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = CampusColors.onAccentCta,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

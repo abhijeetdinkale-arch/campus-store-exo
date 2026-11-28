@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.PedalBike
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.TwoWheeler
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -80,7 +79,6 @@ fun ListingCard(
     val locationSubtitle = formatLocationSubtitle(listing.meetupOrArea, listing.distanceMeters)
     val formattedPrice = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit)
     val specChips = buildSpecChips(listing)
-    val trustBadge = resolveTrustBadge(listing)
     val imageUrl = listing.thumbnailUrl?.takeIf { it.isNotBlank() }
         ?: listing.imageUrls.firstOrNull { it.isNotBlank() }
 
@@ -192,38 +190,6 @@ fun ListingCard(
                             showPlaceholder = state !is AsyncImagePainter.State.Success
                         },
                     )
-                }
-
-                GlassSurface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp),
-                    shape = RoundedCornerShape(50),
-                    tintColor = CampusColors.overlayBadgeBackground.copy(alpha = 0.68f),
-                    borderStartAlpha = 0.42f,
-                    borderEndAlpha = 0.14f,
-                    sheenAlpha = 0.10f,
-                    shadowElevation = 0.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
-                            contentDescription = null,
-                            tint = CampusColors.overlayBadgeContent,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = trustBadge,
-                            style = CampusTypography.badgeLabel,
-                            color = CampusColors.overlayBadgeContent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
 
                 val ctaShape = RoundedCornerShape(50)

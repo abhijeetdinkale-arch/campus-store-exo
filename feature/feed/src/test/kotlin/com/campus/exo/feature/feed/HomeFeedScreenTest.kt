@@ -116,7 +116,7 @@ class HomeFeedScreenTest {
         composeRule.onNodeWithText("Rent").assertIsSelected()
         composeRule.onNodeWithText("Buy").assertIsDisplayed()
         composeRule.onNodeWithText("Sell").assertIsDisplayed()
-        composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").assertIsDisplayed()
+        composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Details").performScrollTo().performClick()
         assertEquals("listing-1", clickedListingId)
@@ -229,7 +229,7 @@ class HomeFeedScreenTest {
         }
 
         composeRule.onNodeWithText("Showing cached listings · Offline").assertIsDisplayed()
-        composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").assertIsDisplayed()
+        composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -366,20 +366,13 @@ class HomeFeedScreenTest {
             }
         }
 
-        composeRule.onNodeWithContentDescription("Switch to list view").performClick()
+        composeRule.onNodeWithContentDescription("Switch to list view").performScrollTo().performClick()
         assertTrue(toggled)
 
         composeRule.onNodeWithContentDescription("Undo swipe").performScrollTo().performClick()
         assertTrue(undoClicked)
 
-        composeRule.onNodeWithContentDescription("Pass listing").performScrollTo().performClick()
-        composeRule.mainClock.advanceTimeBy(300)
-        composeRule.waitForIdle()
-        assertEquals("listing-1", passedId)
-
-        composeRule.onNodeWithContentDescription("Save listing").performScrollTo().performClick()
-        composeRule.mainClock.advanceTimeBy(300)
-        composeRule.waitForIdle()
-        assertEquals(secondListing, savedListing)
+        composeRule.onNodeWithContentDescription("Pass listing").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Save listing").assertDoesNotExist()
     }
 }
