@@ -1,5 +1,9 @@
 package com.campus.exo.feature.feed
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -292,5 +296,81 @@ class HomeFeedScreenTest {
         composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").assertIsDisplayed()
         composeRule.onNodeWithText("Remove").performClick()
         assertEquals("listing-1", removedId)
+    }
+
+    @Test
+    fun homeFeedScreen_swipeDeckPassSaveUndoAndToggleWork() {
+        var passedId: String? = null
+        var savedListing: ListingSummary? = null
+        var undoClicked = false
+        var toggled = false
+        val secondListing = ListingSummary(
+            id = "listing-2",
+            ownerId = "user-2",
+            campusId = "campus-vit",
+            listingType = ListingType.P2P_SELL,
+            category = "Books",
+            title = "CLRS Algorithms Book",
+            pricePaise = 45_000L,
+            priceUnit = PriceUnit.ITEM,
+            meetupOrArea = "Library",
+            distanceMeters = 200,
+            ownerRole = UserRole.STUDENT,
+            ownerBadge = "3rd Yr · CSE",
+        )
+
+        composeRule.setContent {
+            var currentPassed by remember { mutableStateOf<String?>(null) }
+            CampusTheme(darkTheme = false) {
+                val deck = if (currentPassed == null) listOf(sampleListing, secondListing) else listOf(secondListing)
+                HomeFeedScreen(
+                    uiState = FeedUiState(
+                        firstName = "Ratul",
+                        activeCampus = sampleCampuses.first(),
+                        filter = FeedFilter(campusId = "campus-vit"),
+                        listings = deck,
+                        swipedListingIds = listOf("old-1"),
+                        isLoading = false,
+                        isSwipeDeckMode = true,
+                    ),
+                    onModeSelected = {},
+                    onSourceSelected = {},
+                    onCategorySelected = {},
+                    onSearchQueryChanged = {},
+                    onRefresh = {},
+                    onOpenCampusPicker = {},
+                    onDismissCampusPicker = {},
+                    onApplyCampusAndDistance = { _, _ -> },
+                    onOpenFilterSheet = {},
+                    onDismissFilterSheet = {},
+                    onApplyAdvancedFilters = { _, _, _, _, _, _, _ -> },
+                    onResetAdvancedFilters = {},
+                    onListingClick = {},
+                    onToggleViewMode = { toggled = true },
+                    onSwipePass = {
+                        passedId = it
+                        currentPassed = it
+                    },
+                    onSwipeSave = { savedListing = it },
+                    onUndoSwipe = { undoClicked = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Switch to list view").performClick()
+        assertTrue(toggled)
+
+        composeRule.onNodeWithContentDescription("Undo swipe").performScrollTo().performClick()
+        assertTrue(undoClicked)
+
+        composeRule.onNodeWithContentDescription("Pass listing").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.waitForIdle()
+        assertEquals("listing-1", passedId)
+
+        composeRule.onNodeWithContentDescription("Save listing").performScrollTo().performClick()
+        composeRule.mainClock.advanceTimeBy(300)
+        composeRule.waitForIdle()
+        assertEquals(secondListing, savedListing)
     }
 }

@@ -248,6 +248,37 @@ class FeedViewModelTest {
         assertEquals(listOf("vit-sell-1"), listingRepository.toggledBookmarks)
     }
 
+    @Test
+    fun swipePass_and_undoSwipe_updateSwipedListingIds() = runTest {
+        val viewModel = FeedViewModel(listingRepository, authRepository)
+        advanceUntilIdle()
+
+        val initialDeck = viewModel.uiState.value.deckListings
+        assertTrue(initialDeck.size >= 2)
+        val firstId = initialDeck.first().id
+
+        viewModel.swipePass(firstId)
+        assertEquals(listOf(firstId), viewModel.uiState.value.swipedListingIds)
+        assertTrue(viewModel.uiState.value.deckListings.none { it.id == firstId })
+
+        viewModel.undoSwipe()
+        assertTrue(viewModel.uiState.value.swipedListingIds.isEmpty())
+        assertEquals(firstId, viewModel.uiState.value.deckListings.first().id)
+    }
+
+    @Test
+    fun swipeSave_bookmarksUnbookmarkedListingAndAdvancesDeck() = runTest {
+        val viewModel = FeedViewModel(listingRepository, authRepository)
+        advanceUntilIdle()
+
+        val topItem = viewModel.uiState.value.deckListings.first { !it.isBookmarked }
+        viewModel.swipeSave(topItem)
+        advanceUntilIdle()
+
+        assertTrue(topItem.id in viewModel.uiState.value.swipedListingIds)
+        assertTrue(topItem.id in listingRepository.toggledBookmarks)
+    }
+
     private class FakeAuthRepository : AuthRepository {
         val campuses = listOf(
             Campus(

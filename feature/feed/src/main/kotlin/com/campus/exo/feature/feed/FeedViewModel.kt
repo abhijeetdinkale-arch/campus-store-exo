@@ -47,7 +47,12 @@ data class FeedUiState(
     val errorMessage: String? = null,
     val isCampusPickerVisible: Boolean = false,
     val isFilterSheetVisible: Boolean = false,
+    val isSwipeDeckMode: Boolean = true,
+    val swipedListingIds: List<String> = emptyList(),
 ) {
+    val deckListings: List<ListingSummary>
+        get() = listings.filterNot { it.id in swipedListingIds }
+
     val activeAdvancedFilterCount: Int
         get() = listOfNotNull(
             filter.minPricePaise,
@@ -306,8 +311,54 @@ class FeedViewModel @Inject constructor(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
+    fun toggleViewMode() {
+        _uiState.update { it.copy(isSwipeDeckMode = !it.isSwipeDeckMode) }
+    }
+
+    fun swipePass(listingId: String) {
+        _uiState.update { state ->
+            if (listingId in state.swipedListingIds) {
+                state
+            } else {
+                state.copy(swipedListingIds = state.swipedListingIds + listingId)
+            }
+        }
+    }
+
+    fun swipeSave(listing: ListingSummary) {
+        _uiState.update { state ->
+            if (listing.id in state.swipedListingIds) {
+                state
+            } else {
+                state.copy(swipedListingIds = state.swipedListingIds + listing.id)
+            }
+        }
+        if (!listing.isBookmarked) {
+            toggleBookmark(listing.id)
+        }
+    }
+
+    fun undoSwipe() {
+        _uiState.update { state ->
+            if (state.swipedListingIds.isEmpty()) {
+                state
+            } else {
+                state.copy(swipedListingIds = state.swipedListingIds.dropLast(1))
+            }
+        }
+    }
+
+    fun resetDeck() {
+        _uiState.update { it.copy(swipedListingIds = emptyList()) }
+    }
+
     private fun updateFilterAndRefresh(transform: FeedFilter.() -> FeedFilter) {
-        _uiState.update { state -> state.copy(filter = state.filter.transform()) }
+        _uiState.update { state ->
+            state.copy(
+                filter = state.filter.transform(),
+                swipedListingIds = emptyList(),
+            )
+        }
         val updated = _uiState.value.filter
         if (updated.campusId.isNotBlank()) {
             triggerRefresh(updated)
