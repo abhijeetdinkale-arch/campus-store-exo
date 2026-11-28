@@ -309,11 +309,15 @@ class ChatRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getTransactionForListing(listingId: String): Result<TransactionRecord?> {
+    override suspend fun getTransactionForListing(
+        listingId: String,
+        buyerId: String?,
+    ): Result<TransactionRecord?> {
         authRemoteDataSource.currentUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         return chatRemoteDataSource.getTransactionForListing(
             listingId = listingId,
+            buyerId = buyerId,
             columns = TRANSACTION_SAFE_COLUMN_LIST,
         ).map { txDto ->
             val reservedUntil = listingDao.getById(listingId)?.reservedUntilEpochMillis

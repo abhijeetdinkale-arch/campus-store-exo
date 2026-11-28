@@ -22,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -52,10 +55,12 @@ import com.campus.exo.feature.profile.AdminQueueRoute
 import com.campus.exo.feature.profile.ProfileRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -108,22 +113,26 @@ class AppEntryViewModel @Inject constructor(
 
     private val retryTrigger = MutableStateFlow(0)
 
-    val uiState: StateFlow<AppShellUiState> = combine(
-        authRepository.observeAuthState(),
-        chatRepository.observeConversations(),
-        retryTrigger,
-    ) { auth, conversations, _ ->
-        val unread = if (auth is AuthState.Authenticated) {
-            conversations.sumOf { it.unreadCount }
-        } else {
-            0
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<AppShellUiState> = retryTrigger
+        .flatMapLatest {
+            combine(
+                authRepository.observeAuthState(),
+                chatRepository.observeConversations(),
+            ) { auth, conversations ->
+                val unread = if (auth is AuthState.Authenticated) {
+                    conversations.sumOf { it.unreadCount }
+                } else {
+                    0
+                }
+                AppShellUiState(authState = auth, unreadChats = unread)
+            }
         }
-        AppShellUiState(authState = auth, unreadChats = unread)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = AppShellUiState(),
-    )
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = AppShellUiState(),
+        )
 
     fun signOut() {
         viewModelScope.launch {
@@ -140,6 +149,18 @@ class AppEntryViewModel @Inject constructor(
 fun AppRoot(
     modifier: Modifier = Modifier,
     viewModel: AppEntryViewModel = hiltViewModel(),
+) {
+    AppRootHost(
+        viewModel = viewModel,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun AppRootHost(
+    viewModel: AppEntryViewModel,
+    modifier: Modifier = Modifier,
+    customEntryProvider: ((NavBackStack<NavKey>) -> (NavKey) -> NavEntry<NavKey>)? = null,
 ) {
     val shellState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -198,11 +219,15 @@ fun AppRoot(
         }
 
         else -> {
-            AppNavigation(
-                initialKey = resolveInitialDestination(auth),
-                unreadChats = shellState.unreadChats,
-                modifier = modifier,
-            )
+            val rootDest = resolveInitialDestination(auth)
+            key(rootDest) {
+                AppNavigation(
+                    initialKey = rootDest,
+                    unreadChats = shellState.unreadChats,
+                    modifier = modifier,
+                    customEntryProvider = customEntryProvider,
+                )
+            }
         }
     }
 }
@@ -212,109 +237,113 @@ fun AppNavigation(
     initialKey: CampusNavKey,
     unreadChats: Int,
     modifier: Modifier = Modifier,
+    customEntryProvider: ((NavBackStack<NavKey>) -> (NavKey) -> NavEntry<NavKey>)? = null,
 ) {
-    val backStack = rememberNavBackStack(initialKey)
-    val currentKey = backStack.lastOrNull()
+    key(initialKey) {
+        val backStack = rememberNavBackStack(initialKey)
+        val currentKey = backStack.lastOrNull()
+        val resolvedEntryProvider = customEntryProvider?.invoke(backStack) ?: entryProvider {
+            entry<LoginKey> {
+                LoginRoute(
+                    onAuthComplete = { needsOnboarding ->
+                        backStack.clear()
+                        backStack.add(if (needsOnboarding) OnboardingKey else HomeKey)
+                    },
+                )
+            }
+            entry<OnboardingKey> {
+                OnboardingRoute(
+                    onOnboardingComplete = {
+                        backStack.clear()
+                        backStack.add(HomeKey)
+                    },
+                )
+            }
+            entry<HomeKey> {
+                HomeFeedRoute(
+                    onNavigateToDetail = { listingId -> backStack.add(ListingDetailKey(listingId)) },
+                    onNavigateToSell = { backStack.add(CreateListingKey()) },
+                    onMenuClick = { backStack.add(ProfileKey) },
+                    onNotificationClick = { backStack.add(InboxKey) },
+                )
+            }
+            entry<SavedKey> {
+                SavedListingsRoute(
+                    onNavigateToDetail = { listingId -> backStack.add(ListingDetailKey(listingId)) },
+                )
+            }
+            entry<CreateListingKey> { key ->
+                CreateListingRoute(
+                    editingListingId = key.editingListingId,
+                    onCreated = { backStack.removeLastOrNull() },
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+            entry<ListingDetailKey> { key ->
+                ListingDetailRoute(
+                    listingId = key.listingId,
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenChat = { conversationId -> backStack.add(ChatThreadKey(conversationId)) },
+                    onEditListing = { id -> backStack.add(CreateListingKey(editingListingId = id)) },
+                )
+            }
+            entry<InboxKey> {
+                InboxRoute(
+                    onOpenThread = { conversationId -> backStack.add(ChatThreadKey(conversationId)) },
+                )
+            }
+            entry<ChatThreadKey> { key ->
+                ChatThreadRoute(
+                    conversationId = key.conversationId,
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+            entry<ProfileKey> {
+                ProfileRoute(
+                    onOpenListing = { listingId -> backStack.add(ListingDetailKey(listingId)) },
+                    onEditListing = { listingId -> backStack.add(CreateListingKey(editingListingId = listingId)) },
+                    onOpenAdminQueue = { backStack.add(AdminQueueKey) },
+                )
+            }
+            entry<AdminQueueKey> {
+                AdminQueueRoute(
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+        }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(CampusColors.canvasBackground)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
-        NavDisplay(
-            backStack = backStack,
-            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
-            entryProvider = entryProvider {
-                entry<LoginKey> {
-                    LoginRoute(
-                        onAuthComplete = { needsOnboarding ->
-                            backStack.clear()
-                            backStack.add(if (needsOnboarding) OnboardingKey else HomeKey)
-                        },
-                    )
-                }
-                entry<OnboardingKey> {
-                    OnboardingRoute(
-                        onOnboardingComplete = {
-                            backStack.clear()
-                            backStack.add(HomeKey)
-                        },
-                    )
-                }
-                entry<HomeKey> {
-                    HomeFeedRoute(
-                        onNavigateToDetail = { listingId -> backStack.add(ListingDetailKey(listingId)) },
-                        onNavigateToSell = { backStack.add(CreateListingKey()) },
-                        onMenuClick = { backStack.add(ProfileKey) },
-                        onNotificationClick = { backStack.add(InboxKey) },
-                    )
-                }
-                entry<SavedKey> {
-                    SavedListingsRoute(
-                        onNavigateToDetail = { listingId -> backStack.add(ListingDetailKey(listingId)) },
-                    )
-                }
-                entry<CreateListingKey> { key ->
-                    CreateListingRoute(
-                        editingListingId = key.editingListingId,
-                        onCreated = { backStack.removeLastOrNull() },
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<ListingDetailKey> { key ->
-                    ListingDetailRoute(
-                        listingId = key.listingId,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenChat = { conversationId -> backStack.add(ChatThreadKey(conversationId)) },
-                        onEditListing = { id -> backStack.add(CreateListingKey(editingListingId = id)) },
-                    )
-                }
-                entry<InboxKey> {
-                    InboxRoute(
-                        onOpenThread = { conversationId -> backStack.add(ChatThreadKey(conversationId)) },
-                    )
-                }
-                entry<ChatThreadKey> { key ->
-                    ChatThreadRoute(
-                        conversationId = key.conversationId,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<ProfileKey> {
-                    ProfileRoute(
-                        onOpenListing = { listingId -> backStack.add(ListingDetailKey(listingId)) },
-                        onEditListing = { listingId -> backStack.add(CreateListingKey(editingListingId = listingId)) },
-                        onOpenAdminQueue = { backStack.add(AdminQueueKey) },
-                    )
-                }
-                entry<AdminQueueKey> {
-                    AdminQueueRoute(
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-
-        if (shouldShowBottomBar(currentKey)) {
-            FloatingNavBar(
-                currentTab = currentKey.toTopLevelTab(),
-                unreadChats = unreadChats,
-                onSelectTab = { tab ->
-                    when (tab) {
-                        TopLevelTab.HOME -> switchTopLevelTab(backStack, HomeKey)
-                        TopLevelTab.SAVED -> switchTopLevelTab(backStack, SavedKey)
-                        TopLevelTab.SELL -> backStack.add(CreateListingKey())
-                        TopLevelTab.CHATS -> switchTopLevelTab(backStack, InboxKey)
-                        TopLevelTab.PROFILE -> switchTopLevelTab(backStack, ProfileKey)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(CampusColors.canvasBackground)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            NavDisplay(
+                backStack = backStack,
+                onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+                entryProvider = resolvedEntryProvider,
+                modifier = Modifier.fillMaxSize(),
             )
+
+            if (shouldShowBottomBar(currentKey)) {
+                FloatingNavBar(
+                    currentTab = currentKey.toTopLevelTab(),
+                    unreadChats = unreadChats,
+                    onSelectTab = { tab ->
+                        when (tab) {
+                            TopLevelTab.HOME -> switchTopLevelTab(backStack, HomeKey)
+                            TopLevelTab.SAVED -> switchTopLevelTab(backStack, SavedKey)
+                            TopLevelTab.SELL -> backStack.add(CreateListingKey())
+                            TopLevelTab.CHATS -> switchTopLevelTab(backStack, InboxKey)
+                            TopLevelTab.PROFILE -> switchTopLevelTab(backStack, ProfileKey)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }

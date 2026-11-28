@@ -75,6 +75,10 @@ internal class InMemoryListingDao : ListingDao {
         rows.update { existing -> existing - listingId }
     }
 
+    override suspend fun clearAll() {
+        rows.value = emptyMap()
+    }
+
     override suspend fun replaceForCampus(campusId: String, listings: List<ListingEntity>) {
         rows.update { existing ->
             existing.filterValues { it.campusId != campusId } + listings.associateBy { it.id }
@@ -152,6 +156,10 @@ internal class InMemoryBookmarkDao : BookmarkDao {
 
     override suspend fun isBookmarked(userId: String, listingId: String): Boolean =
         (userId to listingId) in rows.value
+
+    override suspend fun clearAll() {
+        rows.value = emptyMap()
+    }
 }
 
 internal class InMemoryChatCacheDao : ChatCacheDao {
@@ -174,5 +182,9 @@ internal class InMemoryChatCacheDao : ChatCacheDao {
 
     override suspend fun clearConversation(conversationId: String) {
         rows.update { existing -> existing.filterValues { it.conversationId != conversationId } }
+    }
+
+    override suspend fun clearAll() {
+        rows.value = emptyMap()
     }
 }

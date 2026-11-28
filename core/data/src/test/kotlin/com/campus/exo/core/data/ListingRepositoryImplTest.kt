@@ -83,6 +83,27 @@ class ListingRepositoryImplTest {
     }
 
     @Test
+    fun observeListingDetail_emitsNullWhenUnauthenticated() = runTest {
+        authRemote.userId = "user-1"
+        listingRemote.listings = listOf(
+            sampleListingDto(
+                id = "l-detail-1",
+                campusId = "campus-a",
+                listingType = ListingType.P2P_SELL,
+                title = "Engineering Mechanics Book",
+                pricePaise = 25_000L,
+                priceUnit = PriceUnit.ITEM,
+            ),
+        )
+        assertTrue(repository.getListingDetail("l-detail-1").isSuccess)
+        assertEquals("l-detail-1", repository.observeListingDetail("l-detail-1").first()?.id)
+
+        // Sign out / lose auth -> cached detail must NOT be emitted
+        authRemote.userId = null
+        assertEquals(null, repository.observeListingDetail("l-detail-1").first())
+    }
+
+    @Test
     fun refreshFeed_syncsRemoteListingsIntoRoom_scopedToActiveCampusId() = runTest {
         authRemote.userId = "user-1"
         listingRemote.listings = listOf(
@@ -235,6 +256,16 @@ class ListingRepositoryImplTest {
         )
         assertTrue(invalidResult.isFailure)
         assertEquals(1, uploadScheduler.enqueuedDraftIds.size)
+
+        // Failed draft can be retried without creating a duplicate draft or fake remoteListingId.
+        draftDao.updateUploadState(localId, DraftUploadState.FAILED, "Network error")
+        val retryResult = repository.retryDraftUpload(localId)
+        assertTrue(retryResult.isSuccess)
+        val retriedDraft = draftDao.getDraftById(localId)
+        assertEquals(DraftUploadState.PENDING_UPLOAD, retriedDraft?.uploadState)
+        assertEquals(null, retriedDraft?.errorMessage)
+        assertEquals(null, retriedDraft?.remoteListingId)
+        assertEquals(listOf(localId, localId), uploadScheduler.enqueuedDraftIds)
     }
 
     @Test

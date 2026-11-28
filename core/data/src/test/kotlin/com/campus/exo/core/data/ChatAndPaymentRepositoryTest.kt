@@ -171,7 +171,7 @@ class ChatAndPaymentRepositoryTest {
             updatedAt = "2026-11-28T10:00:00Z",
         )
 
-        val result = chatRepository.getTransactionForListing("l-1")
+        val result = chatRepository.getTransactionForListing("l-1", buyerId = "buyer-1")
         assertTrue(result.isSuccess)
         assertEquals("tx-1", result.getOrThrow()?.id)
         assertFalse(
@@ -179,6 +179,25 @@ class ChatAndPaymentRepositoryTest {
             chatRemote.lastRequestedTransactionColumns.contains("handoff_code"),
         )
         assertEquals(TRANSACTION_SAFE_COLUMN_LIST, chatRemote.lastRequestedTransactionColumns)
+
+        // Two buyers on the same listing must resolve isolated transactions.
+        chatRemote.transactions["tx-2"] = TransactionDto(
+            id = "tx-2",
+            listingId = "l-1",
+            offerId = "offer-2",
+            buyerId = "buyer-2",
+            sellerId = "seller-1",
+            transactionKind = TransactionKind.VENDOR_INQUIRY.name,
+            amountPaise = 80_000L,
+            platformFeePaise = 0L,
+            settlementMode = SettlementMode.OFFLINE_MEETUP.name,
+            status = TransactionStatus.COMPLETED.name,
+            createdAt = "2026-11-28T10:05:00Z",
+            updatedAt = "2026-11-28T10:05:00Z",
+        )
+        assertEquals("tx-1", chatRepository.getTransactionForListing("l-1", "buyer-1").getOrThrow()?.id)
+        assertEquals("tx-2", chatRepository.getTransactionForListing("l-1", "buyer-2").getOrThrow()?.id)
+        assertEquals(null, chatRepository.getTransactionForListing("l-1", "buyer-3").getOrThrow())
     }
 
     @Test
@@ -411,10 +430,15 @@ class ChatAndPaymentRepositoryTest {
 
         override suspend fun getTransactionForListing(
             listingId: String,
+            buyerId: String?,
             columns: List<String>,
         ): Result<TransactionDto?> {
             lastRequestedTransactionColumns = columns
-            return Result.success(transactions.values.firstOrNull { it.listingId == listingId })
+            return Result.success(
+                transactions.values.firstOrNull {
+                    it.listingId == listingId && (buyerId == null || it.buyerId == buyerId)
+                },
+            )
         }
 
         override suspend fun submitReview(dto: ReviewInsertDto): Result<ReviewDto> =

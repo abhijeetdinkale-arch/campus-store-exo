@@ -78,6 +78,10 @@ class CreateListingViewModel @Inject constructor(
     private val _effects = MutableSharedFlow<CreateListingEffect>(extraBufferCapacity = 4)
     val effects: SharedFlow<CreateListingEffect> = _effects.asSharedFlow()
 
+    private var hasUserSelectedType = false
+    private var hasUserSelectedCategory = false
+    private var hasUserSelectedPriceUnit = false
+
     init {
         loadUserAndConfig()
         observeDraftSync()
@@ -124,19 +128,37 @@ class CreateListingViewModel @Inject constructor(
                 if (auth is AuthState.Authenticated) {
                     val profile = auth.profile
                     _uiState.update { state ->
-                        val defaultType = if (profile.role == UserRole.VENDOR && state.listingType.isP2p) {
-                            ListingType.VENDOR_ROOM
-                        } else if (profile.role == UserRole.STUDENT && state.listingType.isVendor) {
-                            ListingType.P2P_SELL
-                        } else {
-                            state.listingType
+                        if (state.editingListingId != null) {
+                            return@update state.copy(
+                                userRole = profile.role,
+                                campusId = state.campusId.ifBlank { profile.campusId ?: campuses.firstOrNull()?.id.orEmpty() },
+                            )
                         }
+                        val nextType = when {
+                            hasUserSelectedType -> state.listingType
+                            profile.role == UserRole.VENDOR && state.listingType.isP2p -> ListingType.VENDOR_ROOM
+                            profile.role == UserRole.STUDENT && state.listingType.isVendor -> ListingType.P2P_SELL
+                            else -> state.listingType
+                        }
+                        val typeChangedByRole = nextType != state.listingType
                         state.copy(
                             userRole = profile.role,
                             campusId = state.campusId.ifBlank { profile.campusId ?: campuses.firstOrNull()?.id.orEmpty() },
-                            listingType = defaultType,
-                            category = defaultCategoryFor(defaultType),
-                            priceUnit = defaultPriceUnitFor(defaultType),
+                            listingType = nextType,
+                            category = if (hasUserSelectedCategory || hasUserSelectedType) {
+                                state.category
+                            } else if (typeChangedByRole) {
+                                defaultCategoryFor(nextType)
+                            } else {
+                                state.category
+                            },
+                            priceUnit = if (hasUserSelectedPriceUnit || hasUserSelectedType) {
+                                state.priceUnit
+                            } else if (typeChangedByRole) {
+                                defaultPriceUnitFor(nextType)
+                            } else {
+                                state.priceUnit
+                            },
                         )
                     }
                 }
@@ -161,6 +183,9 @@ class CreateListingViewModel @Inject constructor(
     }
 
     fun onListingTypeSelected(type: ListingType) {
+        hasUserSelectedType = true
+        hasUserSelectedCategory = false
+        hasUserSelectedPriceUnit = false
         _uiState.update {
             it.copy(
                 listingType = type,
@@ -172,6 +197,7 @@ class CreateListingViewModel @Inject constructor(
     }
 
     fun onCategorySelected(category: String) {
+        hasUserSelectedCategory = true
         _uiState.update { it.copy(category = category, fieldErrors = it.fieldErrors - "category") }
     }
 
@@ -192,6 +218,7 @@ class CreateListingViewModel @Inject constructor(
     }
 
     fun onPriceUnitSelected(unit: PriceUnit) {
+        hasUserSelectedPriceUnit = true
         _uiState.update { it.copy(priceUnit = unit, fieldErrors = it.fieldErrors - "priceUnit") }
     }
 
@@ -305,6 +332,26 @@ class CreateListingViewModel @Inject constructor(
                     _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: "Failed to save listing") }
                 },
             )
+        }
+    }
+
+    fun retryDraftUpload() {
+        val localId = _uiState.value.activeDraftLocalId ?: return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    errorMessage = null,
+                    draftUploadState = DraftUploadState.PENDING_UPLOAD,
+                )
+            }
+            listingRepository.retryDraftUpload(localId).onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        draftUploadState = DraftUploadState.FAILED,
+                        errorMessage = err.message ?: "Retry failed",
+                    )
+                }
+            }
         }
     }
 

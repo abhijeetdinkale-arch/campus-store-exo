@@ -170,6 +170,89 @@ class CreateListingViewModelTest {
         assertEquals("UTR412398765", submitted.upiUtr)
     }
 
+    @Test
+    fun loadUserAndConfig_preservesCategoryAndPriceUnitWhenEditingOrUserChanged() = runTest {
+        // Case 1: Editing an existing listing must not overwrite loaded category/priceUnit when auth emits.
+        listingRepository.detailById["edit-1"] = ListingDetail(
+            id = "edit-1",
+            owner = com.campus.exo.core.domain.model.ProfileSummary("student-1", UserRole.STUDENT, "Ratul"),
+            campus = Campus("campus-vit", "VIT Vellore", "Vellore", "Tamil Nadu"),
+            listingType = ListingType.P2P_RENT,
+            category = "Cameras",
+            title = "Sony Alpha",
+            description = "Clean",
+            condition = ListingCondition.GOOD,
+            pricePaise = 120_000L,
+            priceUnit = PriceUnit.WEEK,
+            meetupOrArea = "Main Gate",
+            distanceMeters = 200,
+        )
+        val editVm = CreateListingViewModel(listingRepository, authRepository, paymentRepository)
+        editVm.loadForEdit("edit-1")
+        advanceUntilIdle()
+        authRepository.setProfile(
+            Profile(id = "student-1", campusId = "campus-vit", role = UserRole.STUDENT, fullName = "Ratul"),
+        )
+        advanceUntilIdle()
+
+        assertEquals("edit-1", editVm.uiState.value.editingListingId)
+        assertEquals("Cameras", editVm.uiState.value.category)
+        assertEquals(PriceUnit.WEEK, editVm.uiState.value.priceUnit)
+
+        // Case 2: User-changed listingType / category / priceUnit must survive auth emission.
+        val createAuthRepo = FakeAuthRepo()
+        val createVm = CreateListingViewModel(listingRepository, createAuthRepo, paymentRepository)
+        createVm.onListingTypeSelected(ListingType.P2P_RENT)
+        createVm.onCategorySelected("Cycles")
+        createVm.onPriceUnitSelected(PriceUnit.WEEK)
+        createAuthRepo.setProfile(
+            Profile(id = "student-1", campusId = "campus-vit", role = UserRole.STUDENT, fullName = "Ratul"),
+        )
+        advanceUntilIdle()
+
+        assertEquals(ListingType.P2P_RENT, createVm.uiState.value.listingType)
+        assertEquals("Cycles", createVm.uiState.value.category)
+        assertEquals(PriceUnit.WEEK, createVm.uiState.value.priceUnit)
+    }
+
+    @Test
+    fun vendorRetryDraftUpload_reEnqueuesFailedActiveDraft() = runTest {
+        authRepository.setProfile(
+            Profile(
+                id = "vendor-1",
+                campusId = "campus-vit",
+                role = UserRole.VENDOR,
+                fullName = "Arjun Rao",
+                businessName = "Sunview Residency",
+                vendorType = VendorType.LANDLORD,
+            ),
+        )
+        val vm = CreateListingViewModel(listingRepository, authRepository, paymentRepository)
+        advanceUntilIdle()
+
+        vm.onListingTypeSelected(ListingType.VENDOR_ROOM)
+        vm.onTitleChanged("Sunview Single AC Room")
+        vm.onPriceChanged("8500")
+        vm.onMeetupOrAreaChanged("North Gate")
+        vm.onDistanceMetersChanged("350")
+        vm.onPhotosAdded(listOf("content://room/1.jpg"))
+        vm.onAttributeChanged("gender", "Boys")
+        vm.onAttributeChanged("occupancy", "Single")
+        vm.submitListing()
+        advanceUntilIdle()
+
+        listingRepository.markDraftFailed("draft-1", "Network timeout")
+        advanceUntilIdle()
+        assertEquals(DraftUploadState.FAILED, vm.uiState.value.draftUploadState)
+
+        vm.retryDraftUpload()
+        advanceUntilIdle()
+
+        assertEquals(listOf("draft-1"), listingRepository.retriedDraftIds)
+        assertEquals(DraftUploadState.PENDING_UPLOAD, vm.uiState.value.draftUploadState)
+        assertEquals(null, vm.uiState.value.errorMessage)
+    }
+
     private class FakeAuthRepo : AuthRepository {
         private val authFlow = MutableStateFlow<AuthState>(AuthState.Unauthenticated)
         fun setProfile(profile: Profile) {
@@ -192,6 +275,8 @@ class CreateListingViewModelTest {
 
     private class FakeListingRepo : ListingRepository {
         val savedDraftInputs = mutableListOf<CreateListingInput>()
+        val retriedDraftIds = mutableListOf<String>()
+        val detailById = mutableMapOf<String, ListingDetail>()
         private val draftsFlow = MutableStateFlow<List<DraftListing>>(emptyList())
 
         override fun observeFeed(filter: FeedFilter): Flow<List<ListingSummary>> = MutableStateFlow(emptyList())
@@ -202,7 +287,8 @@ class CreateListingViewModelTest {
 
         override suspend fun refreshFeed(filter: FeedFilter): Result<Unit> = Result.success(Unit)
         override suspend fun refreshMyListings(): Result<Unit> = Result.success(Unit)
-        override suspend fun getListingDetail(listingId: String): Result<ListingDetail> = Result.failure(NoSuchElementException())
+        override suspend fun getListingDetail(listingId: String): Result<ListingDetail> =
+            detailById[listingId]?.let { Result.success(it) } ?: Result.failure(NoSuchElementException())
         override suspend fun toggleBookmark(listingId: String): Result<Boolean> = Result.success(true)
         override suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String> {
             val localId = "draft-${savedDraftInputs.size + 1}"
@@ -215,12 +301,37 @@ class CreateListingViewModelTest {
             return Result.success(localId)
         }
 
+        override suspend fun retryDraftUpload(localDraftId: String): Result<Unit> {
+            retriedDraftIds += localDraftId
+            draftsFlow.value = draftsFlow.value.map { draft ->
+                if (draft.localId == localDraftId) {
+                    draft.copy(uploadState = DraftUploadState.PENDING_UPLOAD, errorMessage = null)
+                } else {
+                    draft
+                }
+            }
+            return Result.success(Unit)
+        }
+
         fun markDraftSynced(localId: String, remoteId: String) {
             draftsFlow.value = draftsFlow.value.map { draft ->
                 if (draft.localId == localId) {
                     draft.copy(
                         input = draft.input.copy(id = remoteId),
                         uploadState = DraftUploadState.SYNCED,
+                    )
+                } else {
+                    draft
+                }
+            }
+        }
+
+        fun markDraftFailed(localId: String, message: String) {
+            draftsFlow.value = draftsFlow.value.map { draft ->
+                if (draft.localId == localId) {
+                    draft.copy(
+                        uploadState = DraftUploadState.FAILED,
+                        errorMessage = message,
                     )
                 } else {
                     draft

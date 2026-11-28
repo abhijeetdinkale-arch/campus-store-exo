@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -125,25 +124,26 @@ class ListingRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun observeListingDetail(listingId: String): Flow<ListingDetail?> {
+    override fun observeListingDetail(listingId: String): Flow<ListingDetail?> = flow {
         val userId = authRemoteDataSource.currentUserId()
-        val bookmarkFlow = if (userId != null) {
-            bookmarkDao.observeBookmarkIds(userId).map { listingId in it }
-        } else {
-            flowOf(false)
+        if (userId == null) {
+            emit(null)
+            return@flow
         }
-        return combine(
-            listingDao.observeById(listingId),
-            detailCache,
-            bookmarkFlow,
-        ) { entity, cachedMap, isBookmarked ->
-            val cached = cachedMap[listingId]
-            when {
-                cached != null -> cached.copy(isBookmarked = isBookmarked)
-                entity != null -> entity.toFallbackDetail(isBookmarked)
-                else -> null
-            }
-        }
+        emitAll(
+            combine(
+                listingDao.observeById(listingId),
+                detailCache,
+                bookmarkDao.observeBookmarkIds(userId).map { listingId in it },
+            ) { entity, cachedMap, isBookmarked ->
+                val cached = cachedMap[listingId]
+                when {
+                    cached != null -> cached.copy(isBookmarked = isBookmarked)
+                    entity != null -> entity.toFallbackDetail(isBookmarked)
+                    else -> null
+                }
+            },
+        )
     }
 
     override fun observeDrafts(): Flow<List<DraftListing>> = flow {
@@ -291,6 +291,19 @@ class ListingRepositoryImpl @Inject constructor(
         draftDao.upsertDraft(draftEntity)
         uploadScheduler.enqueueUpload(localId)
         return Result.success(localId)
+    }
+
+    override suspend fun retryDraftUpload(localDraftId: String): Result<Unit> {
+        val userId = authRemoteDataSource.currentUserId()
+            ?: return Result.failure(IllegalStateException("Authentication required"))
+        val draft = draftDao.getDraftById(localDraftId)
+            ?: return Result.failure(NoSuchElementException("Draft $localDraftId not found"))
+        if (draft.ownerId != userId) {
+            return Result.failure(SecurityException("Cannot retry another user's draft"))
+        }
+        draftDao.updateUploadState(localDraftId, DraftUploadState.PENDING_UPLOAD, null)
+        uploadScheduler.enqueueUpload(localDraftId)
+        return Result.success(Unit)
     }
 
     override suspend fun updateListing(listingId: String, input: CreateListingInput): Result<ListingDetail> {

@@ -360,6 +360,7 @@ class FeedViewModelTest {
 
         override suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String> =
             Result.failure(UnsupportedOperationException())
+        override suspend fun retryDraftUpload(localDraftId: String): Result<Unit> = Result.success(Unit)
         override suspend fun updateListing(listingId: String, input: CreateListingInput): Result<ListingDetail> =
             Result.failure(UnsupportedOperationException())
         override suspend fun deleteListing(listingId: String): Result<Unit> = Result.success(Unit)

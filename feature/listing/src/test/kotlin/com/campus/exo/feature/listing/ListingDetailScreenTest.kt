@@ -1,6 +1,7 @@
 package com.campus.exo.feature.listing
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.domain.model.Campus
+import com.campus.exo.core.domain.model.DraftUploadState
 import com.campus.exo.core.domain.model.IdVerificationStatus
 import com.campus.exo.core.domain.model.ListingCondition
 import com.campus.exo.core.domain.model.ListingDetail
@@ -18,6 +20,8 @@ import com.campus.exo.core.domain.model.PriceUnit
 import com.campus.exo.core.domain.model.ProfileSummary
 import com.campus.exo.core.domain.model.UserRole
 import com.campus.exo.core.domain.model.VendorType
+import com.campus.exo.feature.listing.create.CreateListingUiState
+import com.campus.exo.feature.listing.create.VendorPaymentScreen
 import com.campus.exo.feature.listing.detail.ListingDetailScreen
 import com.campus.exo.feature.listing.detail.ListingDetailUiState
 import org.junit.Assert.assertEquals
@@ -164,5 +168,60 @@ class ListingDetailScreenTest {
         assertEquals(0, composeRule.onAllNodesWithText("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithContentDescription("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertTrue(inquiryOpened)
+    }
+
+    @Test
+    fun p2pReservedDetail_showsDisabledReservedButtonInsteadOfMakeOffer() {
+        composeRule.setContent {
+            CampusTheme(darkTheme = false) {
+                ListingDetailScreen(
+                    uiState = ListingDetailUiState(
+                        listing = p2pListing.copy(status = ListingStatus.RESERVED),
+                        isLoading = false,
+                        isOwner = false,
+                    ),
+                    onBack = {},
+                    onChatClick = {},
+                    onToggleBookmark = {},
+                    onOpenOfferOrInquiry = {},
+                    onDismissOfferSheet = {},
+                    onSubmitOffer = { _, _, _ -> },
+                    onSubmitVisitInquiry = { _, _, _, _ -> },
+                    onOpenReportDialog = {},
+                    onDismissReportDialog = {},
+                    onSubmitReport = { _, _ -> },
+                    onEditClick = {},
+                    onRetry = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Reserved").assertIsDisplayed().assertIsNotEnabled()
+        assertEquals(0, composeRule.onAllNodesWithText("Make Offer").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun vendorPaymentScreen_showsRetryUploadButtonWhenFailed() {
+        var retried = false
+        composeRule.setContent {
+            CampusTheme(darkTheme = false) {
+                VendorPaymentScreen(
+                    uiState = CreateListingUiState(
+                        showPaymentStep = true,
+                        draftUploadState = DraftUploadState.FAILED,
+                        errorMessage = "Upload failed",
+                    ),
+                    onToggleBoost = {},
+                    onUtrChanged = {},
+                    onPickProof = {},
+                    onSubmitPayment = {},
+                    onBack = {},
+                    onRetryUpload = { retried = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Retry Upload").assertIsDisplayed().performClick()
+        assertTrue(retried)
     }
 }

@@ -71,6 +71,9 @@ interface ListingDao {
     @Query("DELETE FROM listings WHERE id = :listingId")
     suspend fun deleteById(listingId: String)
 
+    @Query("DELETE FROM listings")
+    suspend fun clearAll()
+
     @Transaction
     suspend fun replaceForCampus(campusId: String, listings: List<ListingEntity>) {
         deleteByCampus(campusId)
@@ -154,6 +157,9 @@ interface BookmarkDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM bookmarks WHERE user_id = :userId AND listing_id = :listingId)")
     suspend fun isBookmarked(userId: String, listingId: String): Boolean
+
+    @Query("DELETE FROM bookmarks")
+    suspend fun clearAll()
 }
 
 /**
@@ -179,4 +185,7 @@ interface ChatCacheDao {
 
     @Query("DELETE FROM cached_messages WHERE conversation_id = :conversationId")
     suspend fun clearConversation(conversationId: String)
+
+    @Query("DELETE FROM cached_messages")
+    suspend fun clearAll()
 }

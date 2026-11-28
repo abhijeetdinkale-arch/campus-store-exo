@@ -46,6 +46,7 @@ fun VendorPaymentScreen(
     onSubmitPayment: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetryUpload: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -93,6 +94,19 @@ fun VendorPaymentScreen(
                         else -> "Uploading photos in background..."
                     }
                     SpecChip(syncStatusLabel)
+
+                    if (uiState.draftUploadState == DraftUploadState.FAILED) {
+                        OutlinedButton(
+                            onClick = onRetryUpload,
+                            enabled = !uiState.isSubmitting,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text("Retry Upload", style = CampusTypography.pillLabel)
+                        }
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

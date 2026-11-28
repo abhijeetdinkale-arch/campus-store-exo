@@ -185,6 +185,7 @@ class ProfileAndAdminViewModelTest {
         override suspend fun getListingDetail(listingId: String): Result<ListingDetail> = Result.failure(NoSuchElementException())
         override suspend fun toggleBookmark(listingId: String): Result<Boolean> = Result.success(true)
         override suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String> = Result.success("d1")
+        override suspend fun retryDraftUpload(localDraftId: String): Result<Unit> = Result.success(Unit)
         override suspend fun updateListing(listingId: String, input: CreateListingInput): Result<ListingDetail> = Result.failure(UnsupportedOperationException())
         override suspend fun deleteListing(listingId: String): Result<Unit> = Result.success(Unit)
         override suspend fun relistListing(listingId: String): Result<Unit> {

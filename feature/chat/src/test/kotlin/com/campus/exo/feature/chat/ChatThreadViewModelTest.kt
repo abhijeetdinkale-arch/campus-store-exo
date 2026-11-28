@@ -110,6 +110,7 @@ class ChatThreadViewModelTest {
 
         assertEquals(TransactionStatus.COMPLETED, vm.uiState.value.transaction?.status)
         assertTrue(vm.uiState.value.showRatingDialog)
+        assertTrue(vm.uiState.value.canLeaveReview)
         assertNull(vm.uiState.value.handoffError)
     }
 
@@ -126,6 +127,9 @@ class ChatThreadViewModelTest {
 
         assertEquals(listOf("inq-1"), chatRepo.confirmedVendorInquiries)
         assertEquals(ListingStatus.ACTIVE, chatRepo.conversationsFlow.value.first().listingStatus)
+        assertEquals(TransactionKind.VENDOR_INQUIRY, vendorVm.uiState.value.transaction?.transactionKind)
+        assertEquals(TransactionStatus.COMPLETED, vendorVm.uiState.value.transaction?.status)
+        assertFalse(vendorVm.uiState.value.canLeaveReview)
 
         // Student views confirmed vendor inquiry -> rating unlocked
         authRepo.setUser("buyer-1", UserRole.STUDENT)
@@ -136,6 +140,43 @@ class ChatThreadViewModelTest {
         assertEquals(TransactionKind.VENDOR_INQUIRY, studentVm.uiState.value.transaction?.transactionKind)
         assertEquals(TransactionStatus.COMPLETED, studentVm.uiState.value.transaction?.status)
         assertTrue(studentVm.uiState.value.canLeaveReview)
+    }
+
+    @Test
+    fun twoBuyersOnSameVendorListing_getIsolatedTransactions() = runTest {
+        chatRepo.seedTwoBuyerVendorConversations()
+
+        // Vendor confirms buyer-1's inquiry only.
+        authRepo.setUser("vendor-1", UserRole.VENDOR)
+        val vendorConv1Vm = ChatThreadViewModel(chatRepo, paymentRepo, authRepo)
+        vendorConv1Vm.load("conv-vendor-1")
+        advanceUntilIdle()
+        vendorConv1Vm.confirmVendorInquiry("inq-1")
+        advanceUntilIdle()
+
+        assertEquals("buyer-1", vendorConv1Vm.uiState.value.transaction?.buyerId)
+
+        // Vendor opening buyer-2's thread must NOT see buyer-1's transaction.
+        val vendorConv2Vm = ChatThreadViewModel(chatRepo, paymentRepo, authRepo)
+        vendorConv2Vm.load("conv-vendor-2")
+        advanceUntilIdle()
+        assertNull(vendorConv2Vm.uiState.value.transaction)
+
+        // Buyer-1 sees their completed transaction and can leave a review.
+        authRepo.setUser("buyer-1", UserRole.STUDENT)
+        val buyer1Vm = ChatThreadViewModel(chatRepo, paymentRepo, authRepo)
+        buyer1Vm.load("conv-vendor-1")
+        advanceUntilIdle()
+        assertEquals("buyer-1", buyer1Vm.uiState.value.transaction?.buyerId)
+        assertTrue(buyer1Vm.uiState.value.canLeaveReview)
+
+        // Buyer-2 on the same VENDOR_ROOM listing must NOT see buyer-1's transaction.
+        authRepo.setUser("buyer-2", UserRole.STUDENT)
+        val buyer2Vm = ChatThreadViewModel(chatRepo, paymentRepo, authRepo)
+        buyer2Vm.load("conv-vendor-2")
+        advanceUntilIdle()
+        assertNull(buyer2Vm.uiState.value.transaction)
+        assertFalse(buyer2Vm.uiState.value.canLeaveReview)
     }
 
     private class FakeChatAuthRepo : AuthRepository {
@@ -161,7 +202,7 @@ class ChatThreadViewModelTest {
     private class FakeChatRepo : ChatRepository {
         val conversationsFlow = MutableStateFlow<List<ConversationSummary>>(emptyList())
         val messagesFlow = MutableStateFlow<List<ChatMessage>>(emptyList())
-        var transaction: TransactionRecord? = null
+        val transactions = mutableListOf<TransactionRecord>()
         val confirmedVendorInquiries = mutableListOf<String>()
         val submittedReviews = mutableListOf<Review>()
 
@@ -198,7 +239,7 @@ class ChatThreadViewModelTest {
                     ),
                 ),
             )
-            transaction = null
+            transactions.clear()
         }
 
         fun seedVendorInquiryConversation() {
@@ -236,7 +277,75 @@ class ChatThreadViewModelTest {
                     ),
                 ),
             )
-            transaction = null
+            transactions.clear()
+        }
+
+        fun seedTwoBuyerVendorConversations() {
+            conversationsFlow.value = listOf(
+                ConversationSummary(
+                    id = "conv-vendor-1",
+                    listingId = "listing-room",
+                    listingTitle = "Sunview Single AC Room",
+                    listingType = ListingType.VENDOR_ROOM,
+                    listingStatus = ListingStatus.ACTIVE,
+                    listingPricePaise = 850_000L,
+                    listingPriceUnit = PriceUnit.MONTH,
+                    buyerId = "buyer-1",
+                    sellerId = "vendor-1",
+                    otherParticipant = ProfileSummary("vendor-1", UserRole.VENDOR, "Sunview Residency"),
+                ),
+                ConversationSummary(
+                    id = "conv-vendor-2",
+                    listingId = "listing-room",
+                    listingTitle = "Sunview Single AC Room",
+                    listingType = ListingType.VENDOR_ROOM,
+                    listingStatus = ListingStatus.ACTIVE,
+                    listingPricePaise = 850_000L,
+                    listingPriceUnit = PriceUnit.MONTH,
+                    buyerId = "buyer-2",
+                    sellerId = "vendor-1",
+                    otherParticipant = ProfileSummary("vendor-1", UserRole.VENDOR, "Sunview Residency"),
+                ),
+            )
+            messagesFlow.value = listOf(
+                ChatMessage(
+                    id = "mv1",
+                    conversationId = "conv-vendor-1",
+                    senderId = "buyer-1",
+                    msgType = MsgType.BOOKING_INQUIRY,
+                    body = "Visit request 1",
+                    offerId = "inq-1",
+                    offer = Offer(
+                        id = "inq-1",
+                        listingId = "listing-room",
+                        conversationId = "conv-vendor-1",
+                        buyerId = "buyer-1",
+                        sellerId = "vendor-1",
+                        amountPaise = 850_000L,
+                        preferredDate = "Tomorrow 5 PM",
+                        status = OfferStatus.PENDING,
+                    ),
+                ),
+                ChatMessage(
+                    id = "mv2",
+                    conversationId = "conv-vendor-2",
+                    senderId = "buyer-2",
+                    msgType = MsgType.BOOKING_INQUIRY,
+                    body = "Visit request 2",
+                    offerId = "inq-2",
+                    offer = Offer(
+                        id = "inq-2",
+                        listingId = "listing-room",
+                        conversationId = "conv-vendor-2",
+                        buyerId = "buyer-2",
+                        sellerId = "vendor-1",
+                        amountPaise = 850_000L,
+                        preferredDate = "Friday 3 PM",
+                        status = OfferStatus.PENDING,
+                    ),
+                ),
+            )
+            transactions.clear()
         }
 
         override fun observeConversations(): Flow<List<ConversationSummary>> = conversationsFlow
@@ -274,7 +383,7 @@ class ChatThreadViewModelTest {
                 status = TransactionStatus.RESERVED,
                 reservedUntil = System.currentTimeMillis() + 86_400_000L,
             )
-            transaction = tx
+            transactions += tx
             messagesFlow.value = messagesFlow.value.map { msg ->
                 if (msg.offerId == offerId && msg.offer != null) {
                     msg.copy(offer = msg.offer!!.copy(status = OfferStatus.ACCEPTED))
@@ -284,21 +393,26 @@ class ChatThreadViewModelTest {
         }
         override suspend fun confirmVendorInquiry(offerId: String): Result<String> {
             confirmedVendorInquiries += offerId
+            val offerBuyerId = messagesFlow.value.firstOrNull { it.offerId == offerId }?.offer?.buyerId ?: "buyer-1"
             val tx = TransactionRecord(
-                id = "tx-v1",
+                id = "tx-v-${transactions.size + 1}",
                 listingId = "listing-room",
                 offerId = offerId,
-                buyerId = "buyer-1",
+                buyerId = offerBuyerId,
                 sellerId = "vendor-1",
                 transactionKind = TransactionKind.VENDOR_INQUIRY,
                 amountPaise = 850_000L,
                 status = TransactionStatus.COMPLETED,
             )
-            transaction = tx
+            transactions += tx
             return Result.success(tx.id)
         }
-        override suspend fun getTransactionForListing(listingId: String): Result<TransactionRecord?> =
-            Result.success(transaction?.takeIf { it.listingId == listingId })
+        override suspend fun getTransactionForListing(listingId: String, buyerId: String?): Result<TransactionRecord?> =
+            Result.success(
+                transactions.lastOrNull {
+                    it.listingId == listingId && (buyerId == null || it.buyerId == buyerId)
+                },
+            )
         override suspend fun submitReview(transactionId: String, revieweeId: String, stars: Int, comment: String?): Result<Review> {
             val review = Review("rev-1", transactionId, "buyer-1", revieweeId, stars, comment)
             submittedReviews += review
@@ -311,7 +425,10 @@ class ChatThreadViewModelTest {
         override suspend fun getBuyerHandoffCode(transactionId: String): Result<String> = Result.success("4829")
         override suspend fun confirmOfflineHandoff(transactionId: String, code: String): Result<Unit> {
             return if (code == "4829") {
-                chatRepo.transaction = chatRepo.transaction?.copy(status = TransactionStatus.COMPLETED)
+                val idx = chatRepo.transactions.indexOfFirst { it.id == transactionId }
+                if (idx >= 0) {
+                    chatRepo.transactions[idx] = chatRepo.transactions[idx].copy(status = TransactionStatus.COMPLETED)
+                }
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalArgumentException("Invalid or expired handoff code"))

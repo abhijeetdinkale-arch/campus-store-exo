@@ -48,7 +48,10 @@ data class ChatThreadUiState(
     val canLeaveReview: Boolean
         get() = !reviewSubmitted &&
             transaction?.status == TransactionStatus.COMPLETED &&
-            (isCurrentUserBuyer || isCurrentUserSeller)
+            (
+                isCurrentUserBuyer ||
+                    (isCurrentUserSeller && transaction.transactionKind == TransactionKind.P2P_DEAL)
+                )
 }
 
 @HiltViewModel
@@ -78,7 +81,7 @@ class ChatThreadViewModel @Inject constructor(
                 val conv = list.firstOrNull { it.id == conversationId }
                 if (conv != null) {
                     _uiState.update { it.copy(conversation = conv) }
-                    refreshTransaction(conv.listingId)
+                    refreshTransaction(conv.listingId, conv.buyerId)
                 }
             }
         }
@@ -90,9 +93,9 @@ class ChatThreadViewModel @Inject constructor(
         }
     }
 
-    private fun refreshTransaction(listingId: String) {
+    private fun refreshTransaction(listingId: String, buyerId: String) {
         viewModelScope.launch {
-            chatRepository.getTransactionForListing(listingId).onSuccess { tx ->
+            chatRepository.getTransactionForListing(listingId, buyerId).onSuccess { tx ->
                 _uiState.update { it.copy(transaction = tx) }
                 val conv = _uiState.value.conversation
                 val uid = _uiState.value.currentUserId
@@ -134,13 +137,13 @@ class ChatThreadViewModel @Inject constructor(
     }
 
     fun acceptOffer(offerId: String) {
-        val listingId = _uiState.value.conversation?.listingId ?: return
+        val conv = _uiState.value.conversation ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, errorMessage = null) }
             chatRepository.acceptOffer(offerId).fold(
                 onSuccess = {
                     _uiState.update { it.copy(isSending = false) }
-                    refreshTransaction(listingId)
+                    refreshTransaction(conv.listingId, conv.buyerId)
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(isSending = false, errorMessage = err.message) }
@@ -162,13 +165,13 @@ class ChatThreadViewModel @Inject constructor(
     }
 
     fun confirmVendorInquiry(offerId: String) {
-        val listingId = _uiState.value.conversation?.listingId ?: return
+        val conv = _uiState.value.conversation ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true, errorMessage = null) }
             chatRepository.confirmVendorInquiry(offerId).fold(
                 onSuccess = {
                     _uiState.update { it.copy(isSending = false) }
-                    refreshTransaction(listingId)
+                    refreshTransaction(conv.listingId, conv.buyerId)
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(isSending = false, errorMessage = err.message) }
@@ -196,7 +199,7 @@ class ChatThreadViewModel @Inject constructor(
             _uiState.update { it.copy(isSending = true, handoffError = null) }
             paymentRepository.confirmOfflineHandoff(tx.id, normalized).fold(
                 onSuccess = {
-                    val listingId = _uiState.value.conversation?.listingId
+                    val conv = _uiState.value.conversation
                     _uiState.update {
                         it.copy(
                             isSending = false,
@@ -206,7 +209,7 @@ class ChatThreadViewModel @Inject constructor(
                             showRatingDialog = true,
                         )
                     }
-                    if (listingId != null) refreshTransaction(listingId)
+                    if (conv != null) refreshTransaction(conv.listingId, conv.buyerId)
                 },
                 onFailure = { err ->
                     _uiState.update {

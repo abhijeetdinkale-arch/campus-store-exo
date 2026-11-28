@@ -566,12 +566,16 @@ class SupabaseChatRemoteDataSource @Inject constructor(
 
     override suspend fun getTransactionForListing(
         listingId: String,
+        buyerId: String?,
         columns: List<String>,
     ): Result<TransactionDto?> = supabaseProvider.withClient { client ->
         client.postgrest.from("transactions")
             .select(Columns.list(columns)) {
                 filter {
                     eq("listing_id", listingId)
+                    if (!buyerId.isNullOrBlank()) {
+                        eq("buyer_id", buyerId)
+                    }
                 }
                 order("created_at", Order.DESCENDING)
                 limit(1)

@@ -91,6 +91,9 @@ BEGIN
       IF NEW.role = 'ADMIN' AND OLD.role <> 'ADMIN' THEN
         RAISE EXCEPTION 'Cannot escalate role to ADMIN';
       END IF;
+      IF NEW.role IS DISTINCT FROM OLD.role THEN
+        RAISE EXCEPTION 'Cannot switch profile role after signup';
+      END IF;
       NEW.rating_avg := OLD.rating_avg;
       NEW.rating_count := OLD.rating_count;
       IF NEW.id_verification_status IS DISTINCT FROM OLD.id_verification_status
@@ -100,30 +103,42 @@ BEGIN
     END IF;
   END IF;
 
-  -- Auto-verify campus email domain for students when campus_id is present
-  IF NEW.role = 'STUDENT' AND NEW.campus_id IS NOT NULL THEN
-    SELECT email INTO v_email FROM auth.users WHERE id = NEW.id;
-    SELECT allowed_domains INTO v_allowed_domains
-    FROM public.campuses
-    WHERE id = NEW.campus_id AND is_active = true;
+  -- Auto-verify campus email domain for students when campus_id is present;
+  -- re-evaluate and reset stale DOMAIN_VERIFIED when campus_id changes.
+  IF NEW.role = 'STUDENT' THEN
+    IF NEW.campus_id IS NOT NULL THEN
+      SELECT email INTO v_email FROM auth.users WHERE id = NEW.id;
+      SELECT allowed_domains INTO v_allowed_domains
+      FROM public.campuses
+      WHERE id = NEW.campus_id AND is_active = true;
 
-    IF v_email IS NOT NULL AND v_allowed_domains IS NOT NULL THEN
-      v_email_domain := lower(split_part(v_email, '@', 2));
-      FOREACH v_domain IN ARRAY v_allowed_domains LOOP
-        v_norm := lower(ltrim(trim(v_domain), '@'));
-        IF v_norm <> '' AND (
-          v_email_domain = v_norm
-          OR (left(v_norm, 1) = '.' AND v_email_domain LIKE '%' || v_norm)
-          OR (left(v_norm, 1) <> '.' AND v_email_domain LIKE '%.' || v_norm)
-        ) THEN
-          v_domain_matched := true;
-          EXIT;
-        END IF;
-      END LOOP;
-    END IF;
+      IF v_email IS NOT NULL AND v_allowed_domains IS NOT NULL THEN
+        v_email_domain := lower(split_part(v_email, '@', 2));
+        FOREACH v_domain IN ARRAY v_allowed_domains LOOP
+          v_norm := lower(ltrim(trim(v_domain), '@'));
+          IF v_norm <> '' AND (
+            v_email_domain = v_norm
+            OR (left(v_norm, 1) = '.' AND v_email_domain LIKE '%' || v_norm)
+            OR (left(v_norm, 1) <> '.' AND v_email_domain LIKE '%.' || v_norm)
+          ) THEN
+            v_domain_matched := true;
+            EXIT;
+          END IF;
+        END LOOP;
+      END IF;
 
-    IF v_domain_matched AND NEW.id_verification_status = 'UNVERIFIED_V1' THEN
-      NEW.id_verification_status := 'DOMAIN_VERIFIED';
+      IF v_domain_matched AND NEW.id_verification_status = 'UNVERIFIED_V1' THEN
+        NEW.id_verification_status := 'DOMAIN_VERIFIED';
+      ELSIF TG_OP = 'UPDATE'
+            AND NEW.campus_id IS DISTINCT FROM OLD.campus_id
+            AND NOT v_domain_matched
+            AND NEW.id_verification_status = 'DOMAIN_VERIFIED' THEN
+        NEW.id_verification_status := 'UNVERIFIED_V1';
+      END IF;
+    ELSIF TG_OP = 'UPDATE'
+          AND NEW.campus_id IS DISTINCT FROM OLD.campus_id
+          AND NEW.id_verification_status = 'DOMAIN_VERIFIED' THEN
+      NEW.id_verification_status := 'UNVERIFIED_V1';
     END IF;
   END IF;
 
@@ -966,6 +981,16 @@ BEGIN
     RAISE EXCEPTION 'Authentication required';
   END IF;
 
+  -- Lock listings before transactions to match release_expired_reservations() and accept_offer()
+  SELECT * INTO v_listing
+  FROM public.listings
+  WHERE id = (
+    SELECT listing_id
+    FROM public.transactions
+    WHERE id = p_transaction_id
+  )
+  FOR UPDATE;
+
   SELECT * INTO v_tx
   FROM public.transactions
   WHERE id = p_transaction_id
@@ -987,12 +1012,7 @@ BEGIN
     RAISE EXCEPTION 'Transaction % is not in RESERVED state (status: %)', p_transaction_id, v_tx.status;
   END IF;
 
-  SELECT * INTO v_listing
-  FROM public.listings
-  WHERE id = v_tx.listing_id
-  FOR UPDATE;
-
-  IF NOT FOUND THEN
+  IF v_listing.id IS NULL OR v_listing.id <> v_tx.listing_id THEN
     RAISE EXCEPTION 'Listing % not found', v_tx.listing_id;
   END IF;
 

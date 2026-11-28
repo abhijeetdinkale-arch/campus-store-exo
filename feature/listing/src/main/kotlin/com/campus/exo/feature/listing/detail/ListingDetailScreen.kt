@@ -76,6 +76,7 @@ import com.campus.exo.core.domain.model.Campus
 import com.campus.exo.core.domain.model.IdVerificationStatus
 import com.campus.exo.core.domain.model.ListingCondition
 import com.campus.exo.core.domain.model.ListingDetail
+import com.campus.exo.core.domain.model.ListingStatus
 import com.campus.exo.core.domain.model.ListingType
 import com.campus.exo.core.domain.model.PriceUnit
 import com.campus.exo.core.domain.model.ProfileSummary
@@ -609,9 +610,12 @@ private fun DetailBottomBar(
                     Text("Chat", color = CampusColors.textPrimary)
                 }
             }
+            val isReservedP2p = !isOwner &&
+                listing.listingType.isP2p &&
+                listing.status == ListingStatus.RESERVED
             Button(
                 onClick = onPrimaryAction,
-                enabled = !isSubmitting,
+                enabled = !isSubmitting && !isReservedP2p,
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CampusColors.accentCta,
@@ -621,6 +625,7 @@ private fun DetailBottomBar(
             ) {
                 val label = when {
                     isOwner -> "Edit Listing"
+                    isReservedP2p -> "Reserved"
                     listing.listingType.isP2p -> "Make Offer"
                     else -> "Request Visit / Book"
                 }

@@ -109,6 +109,7 @@ fun CreateListingRoute(
             },
             onSubmitPayment = viewModel::submitVendorPayment,
             onBack = onBack,
+            onRetryUpload = viewModel::retryDraftUpload,
             modifier = modifier,
         )
     } else {

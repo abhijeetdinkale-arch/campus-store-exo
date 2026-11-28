@@ -77,6 +77,7 @@ interface ChatRemoteDataSource {
     suspend fun confirmVendorInquiry(offerId: String): Result<String>
     suspend fun getTransactionForListing(
         listingId: String,
+        buyerId: String? = null,
         columns: List<String> = TRANSACTION_SAFE_COLUMN_LIST,
     ): Result<TransactionDto?>
 

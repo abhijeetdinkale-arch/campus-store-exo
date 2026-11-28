@@ -1,5 +1,8 @@
 package com.campus.exo.core.data.repository
 
+import com.campus.exo.core.database.dao.BookmarkDao
+import com.campus.exo.core.database.dao.ChatCacheDao
+import com.campus.exo.core.database.dao.ListingDao
 import com.campus.exo.core.domain.model.AuthState
 import com.campus.exo.core.domain.model.Campus
 import com.campus.exo.core.domain.model.OnboardingInput
@@ -22,6 +25,9 @@ import javax.inject.Singleton
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val authRemoteDataSource: AuthRemoteDataSource,
+    private val listingDao: ListingDao,
+    private val bookmarkDao: BookmarkDao,
+    private val chatCacheDao: ChatCacheDao,
 ) : AuthRepository {
 
     private val cachedProfile = MutableStateFlow<Profile?>(null)
@@ -156,6 +162,9 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun signOut(): Result<Unit> =
         authRemoteDataSource.signOut().onSuccess {
             cachedProfile.value = null
+            listingDao.clearAll()
+            bookmarkDao.clearAll()
+            chatCacheDao.clearAll()
             profileRefreshTick.value += 1
         }
 

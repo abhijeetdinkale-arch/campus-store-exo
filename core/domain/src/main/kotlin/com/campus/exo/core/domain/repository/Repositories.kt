@@ -54,6 +54,7 @@ interface ListingRepository {
     suspend fun getListingDetail(listingId: String): Result<ListingDetail>
     suspend fun toggleBookmark(listingId: String): Result<Boolean>
     suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String>
+    suspend fun retryDraftUpload(localDraftId: String): Result<Unit>
     suspend fun updateListing(listingId: String, input: CreateListingInput): Result<ListingDetail>
     suspend fun deleteListing(listingId: String): Result<Unit>
     suspend fun relistListing(listingId: String): Result<Unit>
@@ -95,7 +96,10 @@ interface ChatRepository {
     suspend fun respondToOffer(offerId: String, status: OfferStatus): Result<Unit>
     suspend fun acceptOffer(offerId: String): Result<String>
     suspend fun confirmVendorInquiry(offerId: String): Result<String>
-    suspend fun getTransactionForListing(listingId: String): Result<TransactionRecord?>
+    suspend fun getTransactionForListing(
+        listingId: String,
+        buyerId: String? = null,
+    ): Result<TransactionRecord?>
     suspend fun submitReview(
         transactionId: String,
         revieweeId: String,
