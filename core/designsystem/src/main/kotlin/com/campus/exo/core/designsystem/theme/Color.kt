@@ -10,11 +10,12 @@ object CampusPalette {
     // Brand mark surface tint
     val LogoCreamBackground = Color(0xFFDAD3C9)
 
-    // Light tokens
-    val LightCanvasBackground = Color(0xFFCFD6E4)
+    // Light tokens (matched to reference slate #C9D2E3 + pure white + butter yellow #F6DA8B)
+    val LightCanvasBackground = Color(0xFFC9D2E3)
+    val LightTonalControlSurface = Color(0xFFBAC3D6)
     val LightCardSurface = Color(0xFFFFFFFF)
     val LightCardBorder = Color(0xFFE6EAF2)
-    val LightChipSurface = Color(0xFFEEF1F6)
+    val LightChipSurface = Color(0xFFF2F3F8)
     val LightPrimaryPill = Color(0xFF111318)
     val LightOnPrimaryPill = Color(0xFFFFFFFF)
     val LightAccentCta = Color(0xFFF6DA8B)
@@ -29,6 +30,7 @@ object CampusPalette {
 
     // Dark tokens
     val DarkCanvasBackground = Color(0xFF11141C)
+    val DarkTonalControlSurface = Color(0xFF212838)
     val DarkCardSurface = Color(0xFF1B202C)
     val DarkCardBorder = Color(0xFF2A3142)
     val DarkChipSurface = Color(0xFF252B3B)
@@ -65,10 +67,12 @@ data class CampusColorTokens(
     val overlayBadgeContent: Color,
     val error: Color,
     val success: Color,
+    val tonalControlSurface: Color = CampusPalette.LightTonalControlSurface,
 )
 
 internal val LightCampusColors = CampusColorTokens(
     canvasBackground = CampusPalette.LightCanvasBackground,
+    tonalControlSurface = CampusPalette.LightTonalControlSurface,
     cardSurface = CampusPalette.LightCardSurface,
     cardBorder = CampusPalette.LightCardBorder,
     chipSurface = CampusPalette.LightChipSurface,
@@ -87,6 +91,7 @@ internal val LightCampusColors = CampusColorTokens(
 
 internal val DarkCampusColors = CampusColorTokens(
     canvasBackground = CampusPalette.DarkCanvasBackground,
+    tonalControlSurface = CampusPalette.DarkTonalControlSurface,
     cardSurface = CampusPalette.DarkCardSurface,
     cardBorder = CampusPalette.DarkCardBorder,
     chipSurface = CampusPalette.DarkChipSurface,

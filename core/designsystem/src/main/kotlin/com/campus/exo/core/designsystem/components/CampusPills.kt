@@ -62,8 +62,8 @@ fun ModePillRow(
                     .semantics { selected = isSelected }
                     .clickable(role = Role.Tab) { onSelectMode(mode) },
                 shape = shape,
-                color = if (isSelected) CampusColors.primaryPill else CampusColors.cardSurface,
-                border = if (isSelected) null else BorderStroke(1.dp, CampusColors.cardBorder),
+                color = if (isSelected) CampusColors.primaryPill else CampusColors.tonalControlSurface,
+                border = null,
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -88,16 +88,17 @@ fun ModePillRow(
 fun SpecChip(
     text: String,
     modifier: Modifier = Modifier,
+    containerColor: androidx.compose.ui.graphics.Color = CampusColors.chipSurface,
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = CampusColors.chipSurface,
+        color = containerColor,
     ) {
         Text(
             text = text,
             style = CampusTypography.chipLabel,
-            color = CampusColors.textSecondary,
+            color = CampusColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

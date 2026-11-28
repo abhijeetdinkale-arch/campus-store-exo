@@ -199,8 +199,7 @@ fun HomeFeedScreen(
                                     .semantics { contentDescription = "Category filter" }
                                     .clickable { categoryExpanded = true },
                                 shape = RoundedCornerShape(50),
-                                color = CampusColors.cardSurface,
-                                border = BorderStroke(1.dp, CampusColors.cardBorder),
+                                color = CampusColors.tonalControlSurface,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -244,8 +243,7 @@ fun HomeFeedScreen(
                                 .semantics { contentDescription = "Open advanced filters" }
                                 .clickable(onClick = onOpenFilterSheet),
                             shape = CircleShape,
-                            color = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.cardSurface,
-                            border = BorderStroke(1.dp, CampusColors.cardBorder),
+                            color = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.tonalControlSurface,
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -272,6 +270,7 @@ fun HomeFeedScreen(
                                     label = source.label,
                                     selected = uiState.filter.source == source,
                                     onClick = { onSourceSelected(source) },
+                                    unselectedColor = CampusColors.tonalControlSurface,
                                 )
                             }
                         }
@@ -299,9 +298,9 @@ fun HomeFeedScreen(
                             shape = RoundedCornerShape(50),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = CampusColors.cardSurface,
-                                unfocusedContainerColor = CampusColors.cardSurface,
+                                unfocusedContainerColor = CampusColors.tonalControlSurface.copy(alpha = 0.72f),
                                 focusedBorderColor = CampusColors.primaryPill,
-                                unfocusedBorderColor = CampusColors.cardBorder,
+                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
                                 focusedTextColor = CampusColors.textPrimary,
                                 unfocusedTextColor = CampusColors.textPrimary,
                             ),
@@ -411,8 +410,7 @@ private fun FeedTopBar(
     ) {
         Surface(
             shape = CircleShape,
-            color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
+            color = CampusColors.tonalControlSurface,
         ) {
             IconButton(
                 onClick = onMenuClick,
@@ -432,8 +430,7 @@ private fun FeedTopBar(
                 .clip(RoundedCornerShape(50))
                 .clickable(onClick = onCampusClick),
             shape = RoundedCornerShape(50),
-            color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
+            color = androidx.compose.ui.graphics.Color.Transparent,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -458,8 +455,7 @@ private fun FeedTopBar(
 
         Surface(
             shape = CircleShape,
-            color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
+            color = CampusColors.tonalControlSurface,
         ) {
             IconButton(
                 onClick = onNotificationClick,

@@ -92,7 +92,7 @@ fun FloatingNavBar(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
                         .clip(itemShape)
-                        .background(if (isSelected) CampusColors.primaryPill else CampusColors.cardSurface)
+                        .background(if (isSelected) CampusColors.chipSurface else CampusColors.cardSurface)
                         .semantics {
                             selected = isSelected
                             contentDescription = tab.label
@@ -131,7 +131,7 @@ fun FloatingNavBar(
                             Icon(
                                 imageVector = tab.icon(),
                                 contentDescription = null,
-                                tint = if (isSelected) CampusColors.onPrimaryPill else CampusColors.textSecondary,
+                                tint = if (isSelected) CampusColors.textPrimary else CampusColors.textSecondary,
                                 modifier = Modifier
                                     .size(20.dp)
                                     .testTag("nav_icon_${tab.name}"),
@@ -141,7 +141,7 @@ fun FloatingNavBar(
                             Text(
                                 text = tab.label,
                                 style = CampusTypography.navLabel,
-                                color = CampusColors.onPrimaryPill,
+                                color = CampusColors.textPrimary,
                                 maxLines = 1,
                             )
                         }

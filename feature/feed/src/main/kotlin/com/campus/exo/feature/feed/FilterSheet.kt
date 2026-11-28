@@ -360,6 +360,7 @@ internal fun FilterOptionPill(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    unselectedColor: androidx.compose.ui.graphics.Color = CampusColors.chipSurface,
 ) {
     val shape = RoundedCornerShape(50)
     Surface(
@@ -368,7 +369,7 @@ internal fun FilterOptionPill(
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = if (selected) CampusColors.primaryPill else CampusColors.chipSurface,
+        color = if (selected) CampusColors.primaryPill else unselectedColor,
     ) {
         Text(
             text = label,

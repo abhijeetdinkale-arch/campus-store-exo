@@ -284,14 +284,13 @@ private fun DetailContent(
         ) {
             Surface(
                 shape = CircleShape,
-                color = CampusColors.cardSurface,
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
+                color = CampusColors.primaryPill,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = CampusColors.textPrimary,
+                        tint = CampusColors.onPrimaryPill,
                     )
                 }
             }
@@ -302,8 +301,7 @@ private fun DetailContent(
             )
             Surface(
                 shape = CircleShape,
-                color = CampusColors.cardSurface,
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
+                color = CampusColors.tonalControlSurface,
             ) {
                 IconButton(onClick = onOpenReportDialog, modifier = Modifier.size(40.dp)) {
                     Icon(
@@ -460,56 +458,52 @@ private fun DetailContent(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
+        Column(
             modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            Text(
+                text = listing.title,
+                style = CampusTypography.displayGreeting,
+                color = CampusColors.textPrimary,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = listing.title,
-                    style = CampusTypography.displayGreeting,
+                    text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
+                    style = CampusTypography.cardPrice,
                     color = CampusColors.textPrimary,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
-                        style = CampusTypography.cardPrice,
-                        color = CampusColors.textPrimary,
-                    )
-                    if (listing.isNegotiable) SpecChip("Negotiable")
-                    SpecChip(if (listing.listingType.isP2p) "Offline Meetup · Escrow Soon" else "Campus Partner")
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SpecChip(listing.category)
-                    listing.condition?.let { SpecChip(it.label) }
-                    listing.attributes.entries.forEach { (k, v) ->
-                        if (v.isNotBlank()) SpecChip("${k.replace('_', ' ')}: $v")
-                    }
-                }
-
-                Text(
-                    text = "Description",
-                    style = CampusTypography.pillLabel,
-                    color = CampusColors.textPrimary,
-                )
-                Text(
-                    text = listing.description.ifBlank { "No additional description provided." },
-                    style = CampusTypography.subtitle,
-                    color = CampusColors.textSecondary,
+                if (listing.isNegotiable) SpecChip("Negotiable", containerColor = CampusColors.tonalControlSurface)
+                SpecChip(
+                    text = if (listing.listingType.isP2p) "Offline Meetup · Escrow Soon" else "Campus Partner",
+                    containerColor = CampusColors.tonalControlSurface,
                 )
             }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SpecChip(listing.category, containerColor = CampusColors.tonalControlSurface)
+                listing.condition?.let { SpecChip(it.label, containerColor = CampusColors.tonalControlSurface) }
+                listing.attributes.entries.forEach { (k, v) ->
+                    if (v.isNotBlank()) SpecChip("${k.replace('_', ' ')}: $v", containerColor = CampusColors.tonalControlSurface)
+                }
+            }
+
+            Text(
+                text = "Description",
+                style = CampusTypography.pillLabel,
+                color = CampusColors.textPrimary,
+            )
+            Text(
+                text = listing.description.ifBlank { "No additional description provided." },
+                style = CampusTypography.subtitle,
+                color = CampusColors.textSecondary,
+            )
         }
 
         Surface(
