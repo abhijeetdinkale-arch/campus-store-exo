@@ -235,7 +235,21 @@ class AuthViewModelTest {
         )
     }
 
+    @Test
+    fun continueWithoutLogin_entersGuestMode() = runTest {
+        val repository = FakeAuthRepository()
+        val viewModel = AuthViewModel(repository)
+        advanceUntilIdle()
+
+        viewModel.continueWithoutLogin()
+        advanceUntilIdle()
+
+        assertTrue(repository.enteredGuestMode)
+        assertTrue(viewModel.uiState.value.authState is AuthState.Authenticated)
+    }
+
     private class FakeAuthRepository : AuthRepository {
+        var enteredGuestMode = false
         val campuses = listOf(
             Campus(
                 id = "campus-vit",
@@ -321,6 +335,21 @@ class AuthViewModelTest {
 
         override suspend fun signOut(): Result<Unit> {
             authStateFlow.value = AuthState.Unauthenticated
+            return Result.success(Unit)
+        }
+
+        override suspend fun enterGuestMode(): Result<Unit> {
+            enteredGuestMode = true
+            authStateFlow.value = AuthState.Authenticated(
+                Profile(
+                    id = "guest-1",
+                    campusId = "campus-vit",
+                    role = UserRole.STUDENT,
+                    fullName = "Campus Guest",
+                    department = "CSE",
+                    studyYear = 2,
+                ),
+            )
             return Result.success(Unit)
         }
     }

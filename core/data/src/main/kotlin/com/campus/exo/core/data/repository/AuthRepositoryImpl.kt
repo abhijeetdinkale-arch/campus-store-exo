@@ -1,5 +1,6 @@
 package com.campus.exo.core.data.repository
 
+import com.campus.exo.core.data.demo.DemoCampusStore
 import com.campus.exo.core.database.dao.BookmarkDao
 import com.campus.exo.core.database.dao.ChatCacheDao
 import com.campus.exo.core.database.dao.ListingDao
@@ -28,14 +29,26 @@ class AuthRepositoryImpl @Inject constructor(
     private val listingDao: ListingDao,
     private val bookmarkDao: BookmarkDao,
     private val chatCacheDao: ChatCacheDao,
+    private val demoStore: DemoCampusStore = DemoCampusStore.disabled(),
 ) : AuthRepository {
 
     private val cachedProfile = MutableStateFlow<Profile?>(null)
     private val profileRefreshTick = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun observeAuthState(): Flow<AuthState> =
-        combine(
+    override fun observeAuthState(): Flow<AuthState> {
+        if (demoStore.isDemoActive) {
+            return demoStore.guestSessionEnabled.flatMapLatest { enabled ->
+                flow {
+                    if (enabled) {
+                        emit(AuthState.Authenticated(demoStore.guestProfile))
+                    } else {
+                        emit(AuthState.Unauthenticated)
+                    }
+                }
+            }.distinctUntilChanged()
+        }
+        return combine(
             authRemoteDataSource.observeSessionState(),
             profileRefreshTick,
         ) { session, _ -> session }
@@ -97,10 +110,19 @@ class AuthRepositoryImpl @Inject constructor(
                 }
             }
             .distinctUntilChanged()
+    }
 
-    override suspend fun currentUserId(): String? = authRemoteDataSource.currentUserId()
+    override suspend fun currentUserId(): String? {
+        if (demoStore.isDemoActive) {
+            return if (demoStore.guestSessionEnabled.value) demoStore.guestProfile.id else null
+        }
+        return authRemoteDataSource.currentUserId()
+    }
 
     override suspend fun currentProfile(): Profile? {
+        if (demoStore.isDemoActive) {
+            return if (demoStore.guestSessionEnabled.value) demoStore.guestProfile else null
+        }
         val userId = currentUserId() ?: return null
         cachedProfile.value?.takeIf { it.id == userId }?.let { return it }
         return authRemoteDataSource.fetchProfile(userId)
@@ -139,10 +161,14 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getActiveCampuses(): Result<List<Campus>> =
-        authRemoteDataSource.getActiveCampuses().map { dtos ->
+    override suspend fun getActiveCampuses(): Result<List<Campus>> {
+        if (demoStore.isDemoActive) {
+            return Result.success(demoStore.campuses)
+        }
+        return authRemoteDataSource.getActiveCampuses().map { dtos ->
             dtos.map { it.toDomain() }
         }
+    }
 
     override suspend fun completeOnboarding(input: OnboardingInput): Result<Profile> =
         saveProfile(input)
@@ -159,14 +185,24 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun signOut(): Result<Unit> =
-        authRemoteDataSource.signOut().onSuccess {
+    override suspend fun signOut(): Result<Unit> {
+        if (demoStore.isDemoActive) {
+            demoStore.guestSessionEnabled.value = false
+            return Result.success(Unit)
+        }
+        return authRemoteDataSource.signOut().onSuccess {
             cachedProfile.value = null
             listingDao.clearAll()
             bookmarkDao.clearAll()
             chatCacheDao.clearAll()
             profileRefreshTick.value += 1
         }
+    }
+
+    override suspend fun enterGuestMode(): Result<Unit> {
+        demoStore.guestSessionEnabled.value = true
+        return Result.success(Unit)
+    }
 
     private suspend fun saveProfile(input: OnboardingInput): Result<Profile> {
         val userId = currentUserId()

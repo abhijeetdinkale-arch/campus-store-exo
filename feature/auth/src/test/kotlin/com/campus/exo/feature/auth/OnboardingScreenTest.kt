@@ -234,9 +234,34 @@ class OnboardingScreenTest {
         composeRule.onNodeWithText("Continue with Google").performClick()
         assertTrue(googleClicked)
         composeRule.onNodeWithText("Campus Domain Verified").assertIsDisplayed()
-        composeRule.onNodeWithText("Send Email OTP").performClick()
+        composeRule.onNodeWithText("Send Email OTP").performScrollTo().performClick()
         assertTrue(sendOtpClicked)
         composeRule.onNodeWithText("Phone").assertDoesNotExist()
         composeRule.onNodeWithText("Phone number").assertDoesNotExist()
+    }
+
+    @Test
+    fun loginScreen_continueWithoutLogin_invokesGuestCallback() {
+        var guestClicked = false
+        composeRule.setContent {
+            CampusTheme(darkTheme = false) {
+                LoginScreen(
+                    uiState = AuthUiState(authState = AuthState.Unauthenticated),
+                    onEmailChanged = {},
+                    onSendOtpClick = {},
+                    onOtpChanged = {},
+                    onVerifyOtpClick = {},
+                    onResendOtpClick = {},
+                    onEditEmailClick = {},
+                    onGoogleSignInClick = {},
+                    onRetryAuthClick = {},
+                    onSignOutClick = {},
+                    onContinueAsGuestClick = { guestClicked = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Continue without login").performScrollTo().performClick()
+        assertTrue(guestClicked)
     }
 }

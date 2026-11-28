@@ -1,6 +1,7 @@
 package com.campus.exo.core.data.repository
 
 import com.campus.exo.core.common.ImageCompressor
+import com.campus.exo.core.data.demo.DemoCampusStore
 import com.campus.exo.core.domain.model.AppConfig
 import com.campus.exo.core.domain.model.PaymentReviewStatus
 import com.campus.exo.core.domain.model.SettlementMode
@@ -68,12 +69,17 @@ class PaymentRepositoryImpl @Inject constructor(
     private val paymentRemoteDataSource: PaymentAndAdminRemoteDataSource,
     private val imageCompressor: ImageCompressor,
     gateways: Set<@JvmSuppressWildcards PaymentGateway>,
+    private val demoStore: DemoCampusStore = DemoCampusStore.disabled(),
 ) : PaymentRepository {
 
     private val gatewayByMode: Map<SettlementMode, PaymentGateway> = gateways.associateBy { it.mode }
 
     override suspend fun getAppConfig(): Result<AppConfig> =
-        paymentRemoteDataSource.fetchAppConfig().map { rows -> rows.toAppConfig() }
+        if (demoStore.isDemoActive) {
+            Result.success(AppConfig())
+        } else {
+            paymentRemoteDataSource.fetchAppConfig().map { rows -> rows.toAppConfig() }
+        }
 
     override suspend fun getBuyerHandoffCode(transactionId: String): Result<String> {
         authRemoteDataSource.currentUserId()

@@ -508,6 +508,12 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun continueWithoutLogin() {
+        viewModelScope.launch {
+            authRepository.enterGuestMode()
+        }
+    }
+
     private suspend fun ensureCampusesLoadedIfEmpty() {
         if (_uiState.value.campuses.isNotEmpty()) return
         authRepository.getActiveCampuses().onSuccess { campuses ->

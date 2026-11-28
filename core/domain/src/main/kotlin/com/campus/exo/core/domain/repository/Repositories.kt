@@ -37,6 +37,7 @@ interface AuthRepository {
     suspend fun updateProfile(input: OnboardingInput): Result<Profile>
     suspend fun getProfile(userId: String): Result<Profile>
     suspend fun signOut(): Result<Unit>
+    suspend fun enterGuestMode(): Result<Unit> = Result.success(Unit)
 }
 
 /**

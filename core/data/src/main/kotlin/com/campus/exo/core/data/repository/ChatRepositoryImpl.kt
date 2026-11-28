@@ -1,5 +1,6 @@
 package com.campus.exo.core.data.repository
 
+import com.campus.exo.core.data.demo.DemoCampusStore
 import com.campus.exo.core.database.dao.ChatCacheDao
 import com.campus.exo.core.database.dao.ListingDao
 import com.campus.exo.core.database.entity.toDomain
@@ -45,28 +46,38 @@ class ChatRepositoryImpl @Inject constructor(
     private val listingDao: ListingDao,
     private val authRemoteDataSource: AuthRemoteDataSource,
     private val chatRemoteDataSource: ChatRemoteDataSource,
+    private val demoStore: DemoCampusStore = DemoCampusStore.disabled(),
 ) : ChatRepository {
 
     private val hydratedOffers = MutableStateFlow<Map<String, Offer>>(emptyMap())
 
-    override fun observeConversations(): Flow<List<ConversationSummary>> = flow {
-        val userId = authRemoteDataSource.currentUserId()
-        if (userId == null) {
-            emit(emptyList())
-            return@flow
+    override fun observeConversations(): Flow<List<ConversationSummary>> {
+        if (demoStore.isDemoActive) {
+            return demoStore.conversations
         }
-        emitAll(
-            chatRemoteDataSource.observeConversationChanges(userId)
-                .onStart { emit(Unit) }
-                .map {
-                    chatRemoteDataSource.fetchConversations(userId)
-                        .getOrDefault(emptyList())
-                        .map { it.toDomainSummary(currentUserId = userId) }
-                },
-        )
+        return flow {
+            val userId = authRemoteDataSource.currentUserId()
+            if (userId == null) {
+                emit(emptyList())
+                return@flow
+            }
+            emitAll(
+                chatRemoteDataSource.observeConversationChanges(userId)
+                    .onStart { emit(Unit) }
+                    .map {
+                        chatRemoteDataSource.fetchConversations(userId)
+                            .getOrDefault(emptyList())
+                            .map { it.toDomainSummary(currentUserId = userId) }
+                    },
+            )
+        }
     }
 
-    override fun observeMessages(conversationId: String): Flow<List<ChatMessage>> = flow {
+    override fun observeMessages(conversationId: String): Flow<List<ChatMessage>> {
+        if (demoStore.isDemoActive) {
+            return demoStore.messagesByConversation.map { it[conversationId].orEmpty() }
+        }
+        return flow {
         coroutineScope {
             val msgSyncJob = launch {
                 chatRemoteDataSource.fetchMessages(conversationId).getOrNull()?.let { remoteMessages ->
@@ -113,9 +124,13 @@ class ChatRepositoryImpl @Inject constructor(
                 offerSyncJob.cancel()
             }
         }
+        }
     }
 
     override suspend fun getOrCreateConversation(listingId: String, sellerId: String): Result<String> {
+        if (demoStore.isDemoActive) {
+            return Result.success(demoStore.getOrCreateConversation(listingId, sellerId))
+        }
         val buyerId = authRemoteDataSource.currentUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         if (buyerId == sellerId) {
@@ -129,12 +144,24 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun sendTextMessage(conversationId: String, body: String): Result<ChatMessage> {
-        val senderId = authRemoteDataSource.currentUserId()
-            ?: return Result.failure(IllegalStateException("Authentication required"))
         val trimmed = body.trim()
         if (trimmed.isBlank()) {
             return Result.failure(IllegalArgumentException("Message cannot be empty"))
         }
+        if (demoStore.isDemoActive) {
+            val msg = ChatMessage(
+                id = "demo-msg-${System.currentTimeMillis()}",
+                conversationId = conversationId,
+                senderId = demoStore.guestProfile.id,
+                msgType = MsgType.TEXT,
+                body = trimmed,
+                createdAt = System.currentTimeMillis(),
+            )
+            demoStore.appendMessage(conversationId, msg)
+            return Result.success(msg)
+        }
+        val senderId = authRemoteDataSource.currentUserId()
+            ?: return Result.failure(IllegalStateException("Authentication required"))
         return chatRemoteDataSource.sendTextMessage(conversationId, senderId, trimmed).map { dto ->
             dto.toDomain().also { msg ->
                 chatCacheDao.upsertMessage(msg.toEntity())
@@ -150,6 +177,19 @@ class ChatRepositoryImpl @Inject constructor(
         rentalDays: Int?,
         paymentPreference: SettlementMode,
     ): Result<Offer> {
+        if (demoStore.isDemoActive) {
+            return Result.success(
+                demoStore.addOfferMessage(
+                    conversationId = conversationId,
+                    listingId = listingId,
+                    sellerId = sellerId,
+                    amountPaise = amountPaise,
+                    msgType = MsgType.OFFER,
+                    rentalDays = rentalDays,
+                    paymentPreference = paymentPreference,
+                ),
+            )
+        }
         val buyerId = authRemoteDataSource.currentUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         if (amountPaise <= 0L) {
@@ -188,6 +228,20 @@ class ChatRepositoryImpl @Inject constructor(
         durationNote: String?,
         guestsOrUnit: String?,
     ): Result<Offer> {
+        if (demoStore.isDemoActive) {
+            return Result.success(
+                demoStore.addOfferMessage(
+                    conversationId = conversationId,
+                    listingId = listingId,
+                    sellerId = sellerId,
+                    amountPaise = amountPaise,
+                    msgType = MsgType.BOOKING_INQUIRY,
+                    preferredDate = preferredDate,
+                    durationNote = durationNote,
+                    guestsOrUnit = guestsOrUnit,
+                ),
+            )
+        }
         val buyerId = authRemoteDataSource.currentUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         if (amountPaise <= 0L) {
@@ -313,6 +367,9 @@ class ChatRepositoryImpl @Inject constructor(
         listingId: String,
         buyerId: String?,
     ): Result<TransactionRecord?> {
+        if (demoStore.isDemoActive) {
+            return Result.success(null)
+        }
         authRemoteDataSource.currentUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         return chatRemoteDataSource.getTransactionForListing(

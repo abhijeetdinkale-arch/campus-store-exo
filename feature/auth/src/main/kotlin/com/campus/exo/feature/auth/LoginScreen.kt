@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.campus.exo.core.designsystem.R as DesignSystemR
 import com.campus.exo.core.designsystem.components.SpecChip
 import com.campus.exo.core.designsystem.theme.CampusColors
+import com.campus.exo.core.designsystem.theme.CampusPalette
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.designsystem.theme.CampusTypography
 import com.campus.exo.core.domain.model.AuthState
@@ -104,12 +105,14 @@ fun LoginRoute(
         },
         onRetryAuthClick = viewModel::retryAuthSession,
         onSignOutClick = viewModel::signOut,
+        onContinueAsGuestClick = viewModel::continueWithoutLogin,
         modifier = modifier,
     )
 }
 
 /**
- * Stateless editorial login screen supporting Email OTP and Google Sign-In.
+ * Stateless Foodsy-inspired editorial login screen styled with the Campus Store logo palette
+ * (warm cream hero stage, cobalt blue CTAs, crisp ink black & white rounded sheet).
  */
 @Composable
 fun LoginScreen(
@@ -124,55 +127,97 @@ fun LoginScreen(
     onRetryAuthClick: () -> Unit,
     onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onContinueAsGuestClick: () -> Unit = {},
 ) {
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CampusColors.canvasBackground)
+            .background(CampusPalette.LogoCreamBackground)
             .statusBarsPadding()
-            .navigationBarsPadding()
             .imePadding(),
     ) {
+        // Foodsy-style top hero stage showcasing the Campus Store logo on warm cream
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            EditorialAuthHeader(
-                badgeText = "CAMPUS STORE",
-                title = CampusTypography.greetingAnnotatedString(
-                    prefix = "Sign in to ",
-                    highlight = "Campus",
-                    suffix = " Store",
-                ),
-                subtitle = "Rent, buy, and book verified student essentials & local stays.",
+            Image(
+                painter = painterResource(id = DesignSystemR.drawable.campus_store_logo),
+                contentDescription = "Campus Store logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .height(88.dp)
+                    .fillMaxWidth(0.68f),
             )
+            Text(
+                text = "Campus essentials, rentals & nearby stays",
+                style = CampusTypography.subtitle,
+                color = CampusPalette.LightTextPrimary.copy(alpha = 0.78f),
+            )
+        }
 
-            when (val state = uiState.authState) {
-                is AuthState.Loading -> {
-                    AuthLoadingCard()
-                }
-                is AuthState.Error -> {
-                    AuthErrorCard(
-                        message = uiState.errorMessage ?: state.message,
-                        isSubmitting = uiState.isSubmitting,
-                        onRetryClick = onRetryAuthClick,
-                        onSignOutClick = onSignOutClick,
+        // Elevated Foodsy-style rounded bottom sheet card
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            color = CampusColors.cardSurface,
+            border = BorderStroke(1.dp, CampusColors.cardBorder),
+            shadowElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = CampusTypography.greetingAnnotatedString(
+                            prefix = "Welcome to ",
+                            highlight = "Campus",
+                            suffix = " Store",
+                        ),
+                        style = CampusTypography.displayGreeting,
+                        color = CampusColors.textPrimary,
                     )
                 }
-                else -> {
-                    AuthMethodsCard(
-                        uiState = uiState,
-                        onEmailChanged = onEmailChanged,
-                        onSendOtpClick = onSendOtpClick,
-                        onOtpChanged = onOtpChanged,
-                        onVerifyOtpClick = onVerifyOtpClick,
-                        onResendOtpClick = onResendOtpClick,
-                        onEditEmailClick = onEditEmailClick,
-                        onGoogleSignInClick = onGoogleSignInClick,
-                    )
+
+                when (val state = uiState.authState) {
+                    is AuthState.Loading -> {
+                        AuthLoadingCard()
+                    }
+                    is AuthState.Error -> {
+                        AuthErrorCard(
+                            message = uiState.errorMessage ?: state.message,
+                            isSubmitting = uiState.isSubmitting,
+                            onRetryClick = onRetryAuthClick,
+                            onSignOutClick = onSignOutClick,
+                        )
+                    }
+                    else -> {
+                        AuthMethodsCard(
+                            uiState = uiState,
+                            onEmailChanged = onEmailChanged,
+                            onSendOtpClick = onSendOtpClick,
+                            onOtpChanged = onOtpChanged,
+                            onVerifyOtpClick = onVerifyOtpClick,
+                            onResendOtpClick = onResendOtpClick,
+                            onEditEmailClick = onEditEmailClick,
+                            onGoogleSignInClick = onGoogleSignInClick,
+                            onContinueAsGuestClick = onContinueAsGuestClick,
+                        )
+                    }
                 }
             }
         }
@@ -342,20 +387,12 @@ private fun AuthMethodsCard(
     onResendOtpClick: () -> Unit,
     onEditEmailClick: () -> Unit,
     onGoogleSignInClick: () -> Unit,
+    onContinueAsGuestClick: () -> Unit,
 ) {
-    Surface(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = CampusColors.cardSurface,
-        border = BorderStroke(1.dp, CampusColors.cardBorder),
-        shadowElevation = 1.dp,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
             OutlinedButton(
                 onClick = onGoogleSignInClick,
                 enabled = !uiState.isSubmitting,
@@ -564,7 +601,22 @@ private fun AuthMethodsCard(
                     color = CampusColors.success,
                 )
             }
-        }
+
+            OutlinedButton(
+                onClick = onContinueAsGuestClick,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 46.dp),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, CampusColors.accentCta),
+            ) {
+                Text(
+                    text = "Continue without login",
+                    style = CampusTypography.pillLabel,
+                    color = CampusColors.accentCta,
+                )
+            }
     }
 }
 

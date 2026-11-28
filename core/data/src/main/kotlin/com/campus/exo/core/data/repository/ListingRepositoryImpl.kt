@@ -1,5 +1,6 @@
 package com.campus.exo.core.data.repository
 
+import com.campus.exo.core.data.demo.DemoCampusStore
 import com.campus.exo.core.data.worker.ListingUploadScheduler
 import com.campus.exo.core.database.dao.BookmarkDao
 import com.campus.exo.core.database.dao.DraftDao
@@ -52,6 +53,7 @@ class ListingRepositoryImpl @Inject constructor(
     private val authRemoteDataSource: AuthRemoteDataSource,
     private val listingRemoteDataSource: ListingRemoteDataSource,
     private val uploadScheduler: ListingUploadScheduler,
+    private val demoStore: DemoCampusStore = DemoCampusStore.disabled(),
 ) : ListingRepository {
 
     private val detailCache = MutableStateFlow<Map<String, ListingDetail>>(emptyMap())
@@ -59,6 +61,9 @@ class ListingRepositoryImpl @Inject constructor(
     override fun observeFeed(filter: FeedFilter): Flow<List<ListingSummary>> = flow {
         val userId = requireAuthenticatedUserId()
         require(filter.campusId.isNotBlank()) { "campusId is required for feed queries" }
+        if (demoStore.isDemoActive) {
+            listingDao.replaceFeedForCampus(filter.campusId, demoStore.seedEntitiesForCampus(filter.campusId))
+        }
         emitAll(
             combine(
                 listingDao.observeByCampus(filter.campusId),
@@ -75,7 +80,7 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override fun observeSaved(campusId: String?): Flow<List<ListingSummary>> = flow {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
         if (userId == null) {
             emit(emptyList())
             return@flow
@@ -101,7 +106,7 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override fun observeMyListings(): Flow<List<ListingSummary>> = flow {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
         if (userId == null) {
             emit(emptyList())
             return@flow
@@ -125,7 +130,7 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override fun observeListingDetail(listingId: String): Flow<ListingDetail?> = flow {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
         if (userId == null) {
             emit(null)
             return@flow
@@ -136,7 +141,7 @@ class ListingRepositoryImpl @Inject constructor(
                 detailCache,
                 bookmarkDao.observeBookmarkIds(userId).map { listingId in it },
             ) { entity, cachedMap, isBookmarked ->
-                val cached = cachedMap[listingId]
+                val cached = cachedMap[listingId] ?: if (demoStore.isDemoActive) demoStore.detailsMap.value[listingId] else null
                 when {
                     cached != null -> cached.copy(isBookmarked = isBookmarked)
                     entity != null -> entity.toFallbackDetail(isBookmarked)
@@ -147,7 +152,7 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override fun observeDrafts(): Flow<List<DraftListing>> = flow {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
         if (userId == null) {
             emit(emptyList())
             return@flow
@@ -160,10 +165,14 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun refreshFeed(filter: FeedFilter): Result<Unit> {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
             ?: return Result.failure(IllegalStateException("Authentication required to read feed"))
         if (filter.campusId.isBlank()) {
             return Result.failure(IllegalArgumentException("campusId is required"))
+        }
+        if (demoStore.isDemoActive) {
+            listingDao.replaceFeedForCampus(filter.campusId, demoStore.seedEntitiesForCampus(filter.campusId))
+            return Result.success(Unit)
         }
 
         val remoteListingsResult = listingRemoteDataSource.fetchCampusListings(filter.campusId)
@@ -194,8 +203,9 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun refreshMyListings(): Result<Unit> {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
+        if (demoStore.isDemoActive) return Result.success(Unit)
         val dtos = listingRemoteDataSource.fetchMyListings(userId)
             .getOrElse { return Result.failure(it) }
         val entities = dtos.map { it.toCachedEntity(listingRemoteDataSource::resolveListingImageUrl) }
@@ -204,10 +214,16 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getListingDetail(listingId: String): Result<ListingDetail> {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         if (listingId.isBlank()) {
             return Result.failure(IllegalArgumentException("listingId cannot be blank"))
+        }
+        if (demoStore.isDemoActive) {
+            val detail = demoStore.detailsMap.value[listingId]
+                ?: return Result.failure(NoSuchElementException("Listing $listingId not found"))
+            val isBookmarked = bookmarkDao.isBookmarked(userId, listingId)
+            return Result.success(detail.copy(isBookmarked = isBookmarked))
         }
 
         val remote = listingRemoteDataSource.fetchListingDetail(listingId)
@@ -225,13 +241,28 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun toggleBookmark(listingId: String): Result<Boolean> {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
         if (listingId.isBlank()) {
             return Result.failure(IllegalArgumentException("listingId cannot be blank"))
         }
 
         val currentlyBookmarked = bookmarkDao.isBookmarked(userId, listingId)
+        if (demoStore.isDemoActive) {
+            return if (currentlyBookmarked) {
+                bookmarkDao.deleteBookmark(userId, listingId)
+                Result.success(false)
+            } else {
+                bookmarkDao.insertBookmark(
+                    BookmarkEntity(
+                        userId = userId,
+                        listingId = listingId,
+                        createdAtEpochMillis = System.currentTimeMillis(),
+                    ),
+                )
+                Result.success(true)
+            }
+        }
         return if (currentlyBookmarked) {
             listingRemoteDataSource.removeBookmark(userId, listingId).map {
                 bookmarkDao.deleteBookmark(userId, listingId)
@@ -252,8 +283,17 @@ class ListingRepositoryImpl @Inject constructor(
     }
 
     override suspend fun saveDraftAndEnqueueUpload(input: CreateListingInput): Result<String> {
-        val userId = authRemoteDataSource.currentUserId()
+        val userId = activeUserId()
             ?: return Result.failure(IllegalStateException("Authentication required"))
+        if (demoStore.isDemoActive) {
+            val validation = ListingValidator.validate(input, demoStore.guestProfile.role)
+            if (!validation.isValid) {
+                return Result.failure(IllegalArgumentException(validation.errors.values.first()))
+            }
+            val created = demoStore.addLocalListing(input)
+            listingDao.replaceFeedForCampus(created.campus.id, demoStore.seedEntitiesForCampus(created.campus.id))
+            return Result.success(created.id)
+        }
         val role = authRemoteDataSource.fetchProfile(userId)
             .getOrNull()
             ?.let { dto -> UserRole.entries.firstOrNull { it.name == dto.role } }
@@ -385,8 +425,15 @@ class ListingRepositoryImpl @Inject constructor(
         )
     }
 
+    private fun activeUserId(): String? =
+        if (demoStore.isDemoActive && demoStore.guestSessionEnabled.value) {
+            demoStore.guestProfile.id
+        } else {
+            authRemoteDataSource.currentUserId()
+        }
+
     private fun requireAuthenticatedUserId(): String =
-        authRemoteDataSource.currentUserId()
+        activeUserId()
             ?: throw IllegalStateException("Authentication required to read feed")
 
     private fun ListingSummary.matchesFilter(filter: FeedFilter): Boolean {
