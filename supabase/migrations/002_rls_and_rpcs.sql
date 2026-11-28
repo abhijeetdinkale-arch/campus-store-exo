@@ -309,6 +309,8 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  NEW.created_at := OLD.created_at;
+
   IF NEW.listing_id IS DISTINCT FROM OLD.listing_id
      OR NEW.conversation_id IS DISTINCT FROM OLD.conversation_id
      OR NEW.buyer_id IS DISTINCT FROM OLD.buyer_id
@@ -316,8 +318,27 @@ BEGIN
     RAISE EXCEPTION 'Cannot modify immutable offer participants or listing';
   END IF;
 
-  IF NEW.status = 'ACCEPTED' AND OLD.status <> 'ACCEPTED' THEN
-    RAISE EXCEPTION 'Offers can only be accepted via accept_offer or confirm_vendor_inquiry';
+  IF NEW.amount_paise IS DISTINCT FROM OLD.amount_paise
+     OR NEW.rental_days IS DISTINCT FROM OLD.rental_days
+     OR NEW.preferred_date IS DISTINCT FROM OLD.preferred_date
+     OR NEW.duration_note IS DISTINCT FROM OLD.duration_note
+     OR NEW.guests_or_unit IS DISTINCT FROM OLD.guests_or_unit
+     OR NEW.payment_preference IS DISTINCT FROM OLD.payment_preference THEN
+    RAISE EXCEPTION 'Offer amount and terms are immutable after creation; create a new offer to counter';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF OLD.status IN ('ACCEPTED', 'DECLINED', 'EXPIRED') THEN
+      RAISE EXCEPTION 'Cannot change offer status once %', OLD.status;
+    END IF;
+
+    IF NEW.status = 'ACCEPTED' THEN
+      RAISE EXCEPTION 'Offers can only be accepted via accept_offer or confirm_vendor_inquiry';
+    END IF;
+
+    IF NEW.status NOT IN ('COUNTERED', 'DECLINED') THEN
+      RAISE EXCEPTION 'Invalid direct offer status transition from % to %', OLD.status, NEW.status;
+    END IF;
   END IF;
 
   RETURN NEW;
@@ -626,7 +647,26 @@ CREATE POLICY messages_insert_participant
     )
   );
 
--- 9. transactions (mutations via SECURITY DEFINER RPCs or ADMIN only)
+-- 9. transactions (mutations via SECURITY DEFINER RPCs or ADMIN only;
+--    handoff_code is withheld from direct SELECT and exposed only to buyer_id via get_buyer_handoff_code)
+REVOKE ALL ON public.transactions FROM PUBLIC;
+REVOKE ALL ON public.transactions FROM authenticated;
+GRANT SELECT (
+  id,
+  listing_id,
+  offer_id,
+  buyer_id,
+  seller_id,
+  transaction_kind,
+  amount_paise,
+  platform_fee_paise,
+  settlement_mode,
+  status,
+  completed_at,
+  created_at,
+  updated_at
+) ON public.transactions TO authenticated;
+
 CREATE POLICY transactions_select_participants
   ON public.transactions
   FOR SELECT
@@ -863,7 +903,52 @@ $$;
 REVOKE ALL ON FUNCTION public.accept_offer(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.accept_offer(uuid) TO authenticated;
 
--- 2. confirm_handoff(p_transaction_id uuid, p_code text) returns void
+-- 2. get_buyer_handoff_code(p_transaction_id uuid) returns text
+--    Buyer-only accessor so the seller cannot read the 4-digit meetup code before meeting.
+CREATE OR REPLACE FUNCTION public.get_buyer_handoff_code(p_transaction_id uuid)
+RETURNS text
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller UUID := auth.uid();
+  v_tx public.transactions%ROWTYPE;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT * INTO v_tx
+  FROM public.transactions
+  WHERE id = p_transaction_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Transaction % not found', p_transaction_id;
+  END IF;
+
+  IF v_tx.buyer_id <> v_caller THEN
+    RAISE EXCEPTION 'Only the transaction buyer can view the handoff code';
+  END IF;
+
+  IF v_tx.transaction_kind <> 'P2P_DEAL' THEN
+    RAISE EXCEPTION 'Handoff codes are only issued for P2P_DEAL transactions';
+  END IF;
+
+  IF v_tx.status <> 'RESERVED' THEN
+    RAISE EXCEPTION 'Handoff code is only available while transaction is RESERVED (status: %)', v_tx.status;
+  END IF;
+
+  RETURN v_tx.handoff_code;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_buyer_handoff_code(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_buyer_handoff_code(uuid) TO authenticated;
+
+-- 3. confirm_handoff(p_transaction_id uuid, p_code text) returns void
+--    Seller-only confirmation using the 4-digit code presented by the buyer at meetup.
 CREATE OR REPLACE FUNCTION public.confirm_handoff(p_transaction_id uuid, p_code text)
 RETURNS void
 LANGUAGE plpgsql
@@ -890,8 +975,8 @@ BEGIN
     RAISE EXCEPTION 'Transaction % not found', p_transaction_id;
   END IF;
 
-  IF v_caller NOT IN (v_tx.buyer_id, v_tx.seller_id) THEN
-    RAISE EXCEPTION 'Only transaction participants can confirm handoff';
+  IF v_tx.seller_id <> v_caller THEN
+    RAISE EXCEPTION 'Only the transaction seller can confirm handoff';
   END IF;
 
   IF v_tx.transaction_kind <> 'P2P_DEAL' THEN
