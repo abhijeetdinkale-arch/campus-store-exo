@@ -1,5 +1,7 @@
 package com.campus.exo.feature.listing.detail
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -29,11 +30,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -59,27 +59,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import androidx.compose.ui.platform.LocalContext
-import com.campus.exo.core.designsystem.components.GlassSurface
-import com.campus.exo.core.designsystem.components.SpecChip
-import com.campus.exo.core.designsystem.util.WhatsAppLauncher
 import com.campus.exo.core.designsystem.theme.CampusColors
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.designsystem.theme.CampusTypography
+import com.campus.exo.core.designsystem.util.WhatsAppLauncher
 import com.campus.exo.core.domain.model.Campus
 import com.campus.exo.core.domain.model.IdVerificationStatus
 import com.campus.exo.core.domain.model.ListingCondition
 import com.campus.exo.core.domain.model.ListingDetail
 import com.campus.exo.core.domain.model.ListingStatus
+import com.campus.exo.core.domain.model.ListingSummary
 import com.campus.exo.core.domain.model.ListingType
 import com.campus.exo.core.domain.model.PriceUnit
 import com.campus.exo.core.domain.model.ProfileSummary
@@ -89,6 +93,9 @@ import com.campus.exo.core.domain.model.UserRole
 import com.campus.exo.core.domain.util.MoneyUtils
 import kotlinx.coroutines.launch
 
+private val DetailObsidianBackground = Color(0xFF16171B)
+private val DetailLightCanvas = Color(0xFFECEEF2)
+
 @Composable
 fun ListingDetailRoute(
     listingId: String,
@@ -96,6 +103,7 @@ fun ListingDetailRoute(
     onOpenChat: (conversationId: String) -> Unit,
     modifier: Modifier = Modifier,
     onEditListing: ((String) -> Unit)? = null,
+    onNavigateToDetail: ((String) -> Unit)? = null,
     viewModel: ListingDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +149,7 @@ fun ListingDetailRoute(
         onSubmitReport = viewModel::submitReport,
         onEditClick = { uiState.listing?.id?.let { onEditListing?.invoke(it) } },
         onRetry = viewModel::retry,
+        onListingClick = onNavigateToDetail,
         modifier = modifier,
     )
 }
@@ -162,20 +171,28 @@ fun ListingDetailScreen(
     onEditClick: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onListingClick: ((String) -> Unit)? = null,
 ) {
     val listing = uiState.listing
+    val context = LocalContext.current
+    val isReservedP2p = listing != null &&
+        !uiState.isOwner &&
+        listing.listingType.isP2p &&
+        listing.status == ListingStatus.RESERVED
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = CampusColors.canvasBackground,
+        containerColor = DetailLightCanvas,
         bottomBar = {
             if (listing != null) {
-                DetailBottomBar(
+                DetailObsidianBottomBar(
                     listing = listing,
                     isOwner = uiState.isOwner,
+                    isReservedP2p = isReservedP2p,
                     isSubmitting = uiState.isSubmittingAction,
-                    onChatClick = onChatClick,
                     onPrimaryAction = if (uiState.isOwner) onEditClick else onOpenOfferOrInquiry,
+                    onToggleBookmark = onToggleBookmark,
+                    onShareClick = { shareListing(context, listing) },
                 )
             }
         },
@@ -188,7 +205,7 @@ fun ListingDetailScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = CampusColors.primaryPill)
+                    CircularProgressIndicator(color = DetailObsidianBackground)
                 }
             }
 
@@ -202,7 +219,7 @@ fun ListingDetailScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = CampusColors.cardSurface,
+                        color = Color.White,
                         border = BorderStroke(1.dp, CampusColors.cardBorder),
                     ) {
                         Column(
@@ -220,8 +237,8 @@ fun ListingDetailScreen(
                                 Button(
                                     onClick = onRetry,
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = CampusColors.accentCta,
-                                        contentColor = CampusColors.onAccentCta,
+                                        containerColor = DetailObsidianBackground,
+                                        contentColor = Color.White,
                                     ),
                                 ) {
                                     Text("Retry")
@@ -233,14 +250,14 @@ fun ListingDetailScreen(
             }
 
             else -> {
-                DetailContent(
+                LuxuryDetailContent(
                     listing = listing,
-                    isOwner = uiState.isOwner,
+                    similarListings = uiState.similarListings,
                     statusBanner = uiState.statusBanner,
                     onBack = onBack,
-                    onChatClick = onChatClick,
-                    onToggleBookmark = onToggleBookmark,
+                    onShareClick = { shareListing(context, listing) },
                     onOpenReportDialog = onOpenReportDialog,
+                    onListingClick = onListingClick,
                     modifier = Modifier.padding(innerPadding),
                 )
             }
@@ -271,61 +288,193 @@ fun ListingDetailScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Pinned Obsidian Bottom Bar hosting:
+ * - High-contrast Pure White Pill Button ("ADD TO CART" / "BUY ON WHATSAPP" / "RENT ON WHATSAPP")
+ * - Action Row: "♡ Save" and "↑ Share"
+ */
 @Composable
-private fun DetailContent(
+private fun DetailObsidianBottomBar(
     listing: ListingDetail,
     isOwner: Boolean,
+    isReservedP2p: Boolean,
+    isSubmitting: Boolean,
+    onPrimaryAction: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onShareClick: () -> Unit,
+) {
+    Surface(
+        color = DetailObsidianBackground,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shadowElevation = 8.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // High-Contrast Pure White CTA Button ("ADD TO CART" / "BUY ON WHATSAPP")
+            Button(
+                onClick = onPrimaryAction,
+                enabled = !isSubmitting && !isReservedP2p,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = DetailObsidianBackground,
+                    disabledContainerColor = Color.White.copy(alpha = 0.40f),
+                    disabledContentColor = DetailObsidianBackground.copy(alpha = 0.60f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                val label = when {
+                    isOwner -> "Edit Listing"
+                    isReservedP2p -> "Reserved"
+                    listing.listingType == ListingType.P2P_SELL -> "Buy on WhatsApp"
+                    else -> "Rent on WhatsApp"
+                }
+                Text(
+                    text = label,
+                    style = CampusTypography.pillLabel.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                    ),
+                )
+            }
+
+            // Row Below CTA: Save (Heart) & Share (matches "♡ Save" and "↑ Share")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onToggleBookmark)
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .semantics { contentDescription = "Bookmark listing" },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (listing.isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = if (listing.isBookmarked) "Saved" else "Save",
+                        style = CampusTypography.subtitle.copy(fontWeight = FontWeight.Medium),
+                        color = Color.White,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable(onClick = onShareClick)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Share",
+                        style = CampusTypography.subtitle.copy(fontWeight = FontWeight.Medium),
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Editorial Luxury item details matching the clean watch/luxury showcase layout:
+ * - Minimalist top bar: chevron back `<` + share `↑` / report
+ * - Upper gallery: Clean centered product photo with dots pager `••••`
+ * - Lower Obsidian Sheet:
+ *   - Grab handle
+ *   - Bold price ($205.99 / ₹4,200)
+ *   - Clean title
+ *   - Options row: "Choose your spec" + rounded tiles
+ *   - Additional Information: key-value spec table & description
+ *   - Similar items: white card photo carousel
+ */
+@Composable
+private fun LuxuryDetailContent(
+    listing: ListingDetail,
+    similarListings: List<ListingSummary>,
     statusBanner: String?,
     onBack: () -> Unit,
-    onChatClick: () -> Unit,
-    onToggleBookmark: () -> Unit,
+    onShareClick: () -> Unit,
     onOpenReportDialog: () -> Unit,
+    onListingClick: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val images = listing.imageUrls
     val pagerState = rememberPagerState(pageCount = { maxOf(1, images.size) })
-    val scope = rememberCoroutineScope()
+    val quickSpecs = remember(listing) { buildQuickSpecs(listing) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .verticalScroll(rememberScrollState()),
     ) {
+        // 1. Top Minimalist App Bar (Back chevron & right action icons)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = CampusColors.primaryPill,
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(40.dp),
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = DetailObsidianBackground,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = onShareClick,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = CampusColors.onPrimaryPill,
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Share",
+                        tint = DetailObsidianBackground,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-            Text(
-                text = "Listing Details",
-                style = CampusTypography.pillLabel,
-                color = CampusColors.textPrimary,
-            )
-            GlassSurface(
-                shape = CircleShape,
-                tintColor = CampusColors.glassSurface,
-                shadowElevation = 1.dp,
-            ) {
-                IconButton(onClick = onOpenReportDialog, modifier = Modifier.size(40.dp)) {
+                IconButton(
+                    onClick = onOpenReportDialog,
+                    modifier = Modifier.size(40.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Flag,
                         contentDescription = "Report listing",
-                        tint = CampusColors.textPrimary,
+                        tint = DetailObsidianBackground.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -334,25 +483,27 @@ private fun DetailContent(
         if (!statusBanner.isNullOrBlank()) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = CampusColors.cardSurface,
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
-                modifier = Modifier.fillMaxWidth(),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
                 Text(
                     text = statusBanner,
                     style = CampusTypography.chipLabel,
-                    color = CampusColors.textPrimary,
+                    color = DetailObsidianBackground,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                 )
             }
         }
 
+        // 2. Centered Product Photo Stage
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(250.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(CampusColors.mediaPlaceholder),
+                .height(200.dp)
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -366,258 +517,334 @@ private fun DetailContent(
                     ) {
                         Text(
                             text = listing.category,
-                            style = CampusTypography.subtitle,
-                            color = CampusColors.textSecondary,
+                            style = CampusTypography.cardTitle,
+                            color = DetailObsidianBackground.copy(alpha = 0.5f),
                         )
                     }
                 } else {
                     AsyncImage(
                         model = url,
                         contentDescription = "${listing.title} photo ${page + 1}",
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
-
-            GlassSurface(
-                shape = RoundedCornerShape(50),
-                tintColor = CampusColors.cardSurface.copy(alpha = 0.80f),
-                shadowElevation = 3.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(12.dp),
-            ) {
-                val dist = if (listing.distanceMeters >= 1000) {
-                    "${"%.1f".format(listing.distanceMeters / 1000.0)} km"
-                } else {
-                    "${listing.distanceMeters}m"
-                }
-                Text(
-                    text = "${listing.meetupOrArea} · $dist",
-                    style = CampusTypography.chipLabel,
-                    color = CampusColors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                )
-            }
-
-            // Bookmark action ONLY (direct WhatsApp replaces in-app chat & never exposes raw Call)
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = CampusColors.accentCta,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .semantics { contentDescription = "Bookmark listing" }
-                        .clickable(onClick = onToggleBookmark),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (listing.isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                            contentDescription = null,
-                            tint = CampusColors.onAccentCta,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
         }
 
+        // 3. Subtle Dots Pager Indicator (••••)
         if (images.size > 1) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                itemsIndexed(images) { idx, url ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(
-                            width = if (pagerState.currentPage == idx) 2.dp else 1.dp,
-                            color = if (pagerState.currentPage == idx) CampusColors.primaryPill else CampusColors.cardBorder,
-                        ),
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { scope.launch { pagerState.animateScrollToPage(idx) } },
-                    ) {
-                        AsyncImage(
-                            model = url,
-                            contentDescription = "Thumbnail ${idx + 1}",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = listing.title,
-                style = CampusTypography.displayGreeting,
-                color = CampusColors.textPrimary,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
-                    style = CampusTypography.cardPrice,
-                    color = CampusColors.textPrimary,
-                )
-                if (listing.isNegotiable) SpecChip("Negotiable", containerColor = CampusColors.tonalControlSurface)
-                SpecChip(
-                    text = if (listing.listingType.isP2p) "Offline Meetup · Escrow Soon" else "Campus Partner",
-                    containerColor = CampusColors.tonalControlSurface,
-                )
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SpecChip(listing.category, containerColor = CampusColors.tonalControlSurface)
-                listing.condition?.let { SpecChip(it.label, containerColor = CampusColors.tonalControlSurface) }
-                listing.attributes.entries.forEach { (k, v) ->
-                    if (v.isNotBlank() && !k.equals("whatsapp", ignoreCase = true)) {
-                        SpecChip("${k.replace('_', ' ')}: $v", containerColor = CampusColors.tonalControlSurface)
-                    }
-                }
-            }
-
-            Text(
-                text = "Description",
-                style = CampusTypography.pillLabel,
-                color = CampusColors.textPrimary,
-            )
-            Text(
-                text = listing.description.ifBlank { "No additional description provided." },
-                style = CampusTypography.subtitle,
-                color = CampusColors.textSecondary,
-            )
-        }
-
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = listing.owner.businessName?.takeIf { it.isNotBlank() } ?: listing.owner.fullName,
-                        style = CampusTypography.cardTitle,
-                        color = CampusColors.textPrimary,
-                    )
-                    Text(
-                        text = "${listing.owner.badgeLabel} · ${listing.campus.name}",
-                        style = CampusTypography.subtitle,
-                        color = CampusColors.textSecondary,
+                repeat(images.size) { index ->
+                    val isSelected = pagerState.currentPage == index
+                    Box(
+                        modifier = Modifier
+                            .size(
+                                width = if (isSelected) 14.dp else 5.dp,
+                                height = 5.dp,
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isSelected) DetailObsidianBackground else DetailObsidianBackground.copy(alpha = 0.25f),
+                            ),
                     )
                 }
-                if (listing.owner.ratingCount > 0) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = CampusColors.chipSurface,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            }
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        // 4. Luxury Dark Obsidian Bottom Sheet Container (#16171B)
+        Surface(
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            color = DetailObsidianBackground,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Horizontal Grab Handle
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(width = 44.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.32f)),
+                )
+
+                // Price (Large, Bold White)
+                Text(
+                    text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
+                    style = CampusTypography.displayGreeting.copy(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                    ),
+                    color = Color.White,
+                )
+
+                // Product Title
+                Text(
+                    text = listing.title,
+                    style = CampusTypography.cardTitle.copy(
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Normal,
+                        lineHeight = 25.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.92f),
+                )
+
+                // Quick Specs / Options Header Row ("Choose your size" / "Size guide")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Choose your spec",
+                        style = CampusTypography.chipLabel,
+                        color = Color.White.copy(alpha = 0.60f),
+                    )
+                    Text(
+                        text = listing.meetupOrArea.ifBlank { "Campus Pickup" },
+                        style = CampusTypography.chipLabel,
+                        color = Color.White.copy(alpha = 0.60f),
+                    )
+                }
+
+                // Horizontal Row of Rounded Option Tiles ([ 28 mm ] [ 32 mm ] [ 36 mm ] [ 40 mm ])
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    quickSpecs.forEach { spec ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF24262E),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = CampusColors.textPrimary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "${"%.1f".format(listing.owner.ratingAvg)} (${listing.owner.ratingCount})",
-                                style = CampusTypography.chipLabel,
-                                color = CampusColors.textPrimary,
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = spec,
+                                    style = CampusTypography.chipLabel.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // Section: Additional Information
+                Text(
+                    text = "Additional Information",
+                    style = CampusTypography.cardTitle.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = Color.White,
+                )
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val distanceText = if (listing.distanceMeters >= 1000) {
+                        "${"%.1f".format(listing.distanceMeters / 1000.0)} km from gate"
+                    } else {
+                        "${listing.distanceMeters}m from gate"
+                    }
+                    val infoRows = mutableListOf(
+                        "Campus" to listing.campus.name,
+                        "Meetup Location" to "${listing.meetupOrArea} · $distanceText",
+                        "Seller" to (listing.owner.businessName ?: listing.owner.fullName),
+                        "Category" to listing.category,
+                    )
+                    listing.condition?.let { infoRows.add("Condition" to it.label) }
+                    listing.attributes.forEach { (k, v) ->
+                        if (v.isNotBlank() && !k.equals("whatsapp", ignoreCase = true)) {
+                            infoRows.add(k.replace('_', ' ').replaceFirstChar { it.uppercase() } to v)
+                        }
+                    }
+
+                    infoRows.forEach { (label, value) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Text(
+                                text = label,
+                                style = CampusTypography.subtitle,
+                                color = Color.White.copy(alpha = 0.55f),
+                                modifier = Modifier.weight(0.45f),
+                            )
+                            Text(
+                                text = value,
+                                style = CampusTypography.subtitle.copy(fontWeight = FontWeight.Medium),
+                                color = Color.White,
+                                modifier = Modifier.weight(0.55f),
+                                textAlign = TextAlign.End,
+                            )
+                        }
+                    }
+
+                    if (listing.description.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Description",
+                            style = CampusTypography.subtitle,
+                            color = Color.White.copy(alpha = 0.55f),
+                        )
+                        Text(
+                            text = listing.description,
+                            style = CampusTypography.subtitle.copy(lineHeight = 20.sp),
+                            color = Color.White.copy(alpha = 0.88f),
+                        )
+                    }
+                }
+
+                // Section: Similar Items
+                if (similarListings.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Similar items",
+                        style = CampusTypography.cardTitle.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = Color.White,
+                    )
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                    ) {
+                        items(similarListings.size) { index ->
+                            val item = similarListings[index]
+                            Column(
+                                modifier = Modifier
+                                    .width(112.dp)
+                                    .clickable { onListingClick?.invoke(item.id) },
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .size(width = 112.dp, height = 135.dp)
+                                        .clip(RoundedCornerShape(18.dp)),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White,
+                                ) {
+                                    val itemImage = item.thumbnailUrl?.takeIf { it.isNotBlank() }
+                                        ?: item.imageUrls.firstOrNull { it.isNotBlank() }
+                                    if (itemImage != null) {
+                                        AsyncImage(
+                                            model = itemImage,
+                                            contentDescription = item.title,
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(8.dp),
+                                        )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = item.category.take(4),
+                                                style = CampusTypography.chipLabel,
+                                                color = DetailObsidianBackground.copy(alpha = 0.4f),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = MoneyUtils.formatInr(item.pricePaise, item.priceUnit),
+                                    style = CampusTypography.pillLabel.copy(
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = item.title,
+                                    style = CampusTypography.chipLabel.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
-@Composable
-private fun DetailBottomBar(
-    listing: ListingDetail,
-    isOwner: Boolean,
-    isSubmitting: Boolean,
-    onChatClick: () -> Unit,
-    onPrimaryAction: () -> Unit,
-) {
-    GlassSurface(
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        tintColor = CampusColors.cardSurface.copy(alpha = 0.82f),
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit),
-                    style = CampusTypography.cardPrice,
-                    color = CampusColors.textPrimary,
-                )
-                Text(
-                    text = "Direct message via WhatsApp",
-                    style = CampusTypography.chipLabel,
-                    color = CampusColors.textSecondary,
-                )
-            }
-            val isReservedP2p = !isOwner &&
-                listing.listingType.isP2p &&
-                listing.status == ListingStatus.RESERVED
-            Button(
-                onClick = onPrimaryAction,
-                enabled = !isSubmitting && !isReservedP2p,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = CampusColors.accentCta,
-                    contentColor = CampusColors.onAccentCta,
-                ),
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-            ) {
-                val label = when {
-                    isOwner -> "Edit Listing"
-                    isReservedP2p -> "Reserved"
-                    listing.listingType == ListingType.P2P_SELL -> "Buy on WhatsApp"
-                    else -> "Rent on WhatsApp"
-                }
-                Text(text = label, style = CampusTypography.pillLabel)
-            }
-        }
+private fun buildQuickSpecs(listing: ListingDetail): List<String> {
+    val specs = mutableListOf<String>()
+    listing.condition?.let { specs.add(it.label) }
+    if (listing.isNegotiable) {
+        specs.add("Negotiable")
+    } else {
+        specs.add("Fixed Price")
     }
+    if (listing.listingType.isP2p) {
+        specs.add("Student P2P")
+    } else {
+        specs.add("Campus Partner")
+    }
+    listing.attributes.entries
+        .filterNot { it.key.equals("whatsapp", ignoreCase = true) }
+        .take(2)
+        .forEach { (_, v) ->
+            if (v.isNotBlank()) specs.add(v)
+        }
+    if (specs.isEmpty()) {
+        specs.addAll(listOf("Direct WhatsApp", "Instant Deal", "Campus Verified"))
+    }
+    return specs.take(4)
+}
+
+private fun shareListing(context: Context, listing: ListingDetail) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "Check out \"${listing.title}\" (${MoneyUtils.formatInr(listing.pricePaise, listing.priceUnit)}) on Campus Store!",
+        )
+        type = "text/plain"
+    }
+    val shareIntent = Intent.createChooser(sendIntent, "Share listing")
+    shareIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    context.startActivity(shareIntent)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -642,7 +869,7 @@ private fun MakeOfferSheet(
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it },
-                label = { Text("Offer amount (₹)") },
+                label = { Text("Offer Amount (₹)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -657,9 +884,28 @@ private fun MakeOfferSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            Text("Settlement Preference", style = CampusTypography.subtitle, color = CampusColors.textSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpecChip("Offline Meetup (Active)")
-                SpecChip("In-App Escrow (Coming v1.5)")
+                listOf(
+                    SettlementMode.OFFLINE_MEETUP to "Offline Meetup (₹0)",
+                    SettlementMode.IN_APP_ESCROW to "In-App Escrow (Soon)",
+                ).forEach { (mode, label) ->
+                    val isSelected = settlementMode == mode
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isSelected) CampusColors.primaryPill else CampusColors.chipSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { settlementMode = mode },
+                    ) {
+                        Text(
+                            text = label,
+                            style = CampusTypography.chipLabel,
+                            color = if (isSelected) CampusColors.onPrimaryPill else CampusColors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
             }
             Button(
                 onClick = { onSubmit(amountText, rentalDaysText.toIntOrNull(), settlementMode) },
@@ -686,7 +932,7 @@ private fun VisitInquirySheet(
     onDismiss: () -> Unit,
     onSubmit: (preferredDate: String, durationNote: String, guestsOrUnit: String, offeredAmountText: String) -> Unit,
 ) {
-    var preferredDate by remember { mutableStateOf("Tomorrow 5 PM") }
+    var preferredDate by remember { mutableStateOf("") }
     var durationNote by remember { mutableStateOf("") }
     var guestsOrUnit by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf((listing.pricePaise / 100).toString()) }

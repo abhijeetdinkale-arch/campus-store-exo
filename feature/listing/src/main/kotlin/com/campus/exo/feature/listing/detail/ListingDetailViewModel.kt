@@ -2,7 +2,9 @@ package com.campus.exo.feature.listing.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.campus.exo.core.domain.model.FeedFilter
 import com.campus.exo.core.domain.model.ListingDetail
+import com.campus.exo.core.domain.model.ListingSummary
 import com.campus.exo.core.domain.model.ReportReason
 import com.campus.exo.core.domain.model.SettlementMode
 import com.campus.exo.core.domain.repository.AuthRepository
@@ -23,6 +25,7 @@ import kotlinx.coroutines.launch
 
 data class ListingDetailUiState(
     val listing: ListingDetail? = null,
+    val similarListings: List<ListingSummary> = emptyList(),
     val isLoading: Boolean = true,
     val isOwner: Boolean = false,
     val isSubmittingAction: Boolean = false,
@@ -51,11 +54,13 @@ class ListingDetailViewModel @Inject constructor(
 
     private var activeListingId: String = ""
     private var observeJob: Job? = null
+    private var similarJob: Job? = null
 
     fun load(listingId: String) {
         if (listingId.isBlank() || (activeListingId == listingId && observeJob != null)) return
         activeListingId = listingId
         observeJob?.cancel()
+        similarJob?.cancel()
         observeJob = viewModelScope.launch {
             val currentUserId = authRepository.currentUserId()
             listingRepository.observeListingDetail(listingId).collect { detail ->
@@ -67,10 +72,21 @@ class ListingDetailViewModel @Inject constructor(
                             isOwner = currentUserId != null && detail.owner.id == currentUserId,
                         )
                     }
+                    observeSimilar(detail)
                 }
             }
         }
         refresh(listingId)
+    }
+
+    private fun observeSimilar(detail: ListingDetail) {
+        similarJob?.cancel()
+        similarJob = viewModelScope.launch {
+            listingRepository.observeFeed(FeedFilter(campusId = detail.campus.id)).collect { feed ->
+                val similar = feed.filter { it.id != detail.id }.take(6)
+                _uiState.update { it.copy(similarListings = similar) }
+            }
+        }
     }
 
     fun retry() {

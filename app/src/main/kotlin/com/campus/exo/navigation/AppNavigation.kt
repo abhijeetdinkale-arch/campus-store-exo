@@ -284,6 +284,7 @@ fun AppNavigation(
                     onBack = { backStack.removeLastOrNull() },
                     onOpenChat = { conversationId -> backStack.add(ChatThreadKey(conversationId)) },
                     onEditListing = { id -> backStack.add(CreateListingKey(editingListingId = id)) },
+                    onNavigateToDetail = { id -> backStack.add(ListingDetailKey(id)) },
                 )
             }
             entry<InboxKey> {
