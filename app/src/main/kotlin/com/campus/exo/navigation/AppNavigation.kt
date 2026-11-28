@@ -264,6 +264,7 @@ fun AppNavigation(
                     onNavigateToSell = { backStack.add(CreateListingKey()) },
                     onMenuClick = { backStack.add(ProfileKey) },
                     onNotificationClick = { backStack.add(SavedKey) },
+                    onNavigateToSaved = { backStack.add(SavedKey) },
                 )
             }
             entry<SavedKey> {
@@ -325,7 +326,7 @@ fun AppNavigation(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            if (shouldShowBottomBar(currentKey)) {
+            if (shouldShowBottomBar(currentKey) && currentKey != HomeKey) {
                 FloatingNavBar(
                     currentTab = currentKey.toTopLevelTab(),
                     unreadChats = unreadChats,
