@@ -164,6 +164,8 @@ fun FilterBottomSheet(
     ) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectSource: (com.campus.exo.core.domain.model.FeedSourceFilter) -> Unit = {},
+    onSelectCategory: (String) -> Unit = {},
 ) {
     var minPriceText by remember(currentFilter.minPricePaise) {
         mutableStateOf(currentFilter.minPricePaise?.div(100)?.toString().orEmpty())
@@ -234,6 +236,27 @@ fun FilterBottomSheet(
                     ),
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            FilterSection(title = "Posted by") {
+                com.campus.exo.core.domain.model.FeedSourceFilter.entries.forEach { source ->
+                    FilterOptionPill(
+                        label = source.label,
+                        selected = currentFilter.source == source,
+                        onClick = { onSelectSource(source) },
+                    )
+                }
+            }
+
+            FilterSection(title = "Category") {
+                FEED_CATEGORIES.forEach { cat ->
+                    val isSelected = (currentFilter.category ?: "All") == cat
+                    FilterOptionPill(
+                        label = cat,
+                        selected = isSelected,
+                        onClick = { onSelectCategory(cat) },
+                    )
+                }
             }
 
             FilterSection(title = "Condition") {

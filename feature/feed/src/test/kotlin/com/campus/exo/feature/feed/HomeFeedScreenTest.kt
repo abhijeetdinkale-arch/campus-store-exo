@@ -115,7 +115,9 @@ class HomeFeedScreenTest {
         composeRule.onNodeWithText("Hey Ratul, Welcome here").assertIsDisplayed()
         composeRule.onNodeWithText("Rent").assertIsSelected()
         composeRule.onNodeWithText("Buy").assertIsDisplayed()
-        composeRule.onNodeWithText("Sell").assertIsDisplayed()
+        composeRule.onNodeWithText("Rooms").assertIsDisplayed()
+        composeRule.onNodeWithText("Students").assertDoesNotExist()
+        composeRule.onNodeWithText("Local Partners").assertDoesNotExist()
         composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Details").performScrollTo().performClick()
@@ -269,21 +271,11 @@ class HomeFeedScreenTest {
         composeRule.onNodeWithText("Buy").performClick()
         assertEquals(FeedMode.BUY, selectedMode)
 
-        composeRule.onNodeWithText("Sell").performClick()
-        assertEquals(FeedMode.SELL, selectedMode)
-
-        composeRule.onNodeWithText("Students").performClick()
-        assertEquals(FeedSourceFilter.STUDENTS, selectedSource)
-
-        composeRule.onNodeWithText("Local Partners").performClick()
-        assertEquals(FeedSourceFilter.LOCAL_PARTNERS, selectedSource)
+        composeRule.onNodeWithText("Rooms").performClick()
+        assertEquals("Rooms / PG", selectedCategory)
 
         composeRule.onNodeWithContentDescription("Search listings").performTextInput("Casio")
         assertEquals("Casio", lastQuery)
-
-        composeRule.onNodeWithContentDescription("Category filter").performClick()
-        composeRule.onNodeWithText("Books").performClick()
-        assertEquals("Books", selectedCategory)
     }
 
     @Test

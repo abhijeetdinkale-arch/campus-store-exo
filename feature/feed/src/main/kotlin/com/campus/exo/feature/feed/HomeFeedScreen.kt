@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -216,183 +217,137 @@ fun HomeFeedScreen(
                 }
 
                 item(key = "mode_and_category") {
+                    val isRoomsActive = uiState.filter.category == "Rooms / PG"
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ModePillRow(
-                            selectedMode = uiState.filter.mode,
-                            onSelectMode = { mode ->
-                                if (uiState.filter.category == "Rooms / PG") {
-                                    onCategorySelected("All")
-                                }
-                                onModeSelected(mode)
-                            },
-                        )
-
-                        val isRoomsActive = uiState.filter.category == "Rooms / PG"
-                        Surface(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 40.dp)
-                                .clip(RoundedCornerShape(50))
-                                .clickable { onCategorySelected(if (isRoomsActive) "All" else "Rooms / PG") },
-                            shape = RoundedCornerShape(50),
-                            color = if (isRoomsActive) CampusColors.primaryPill else CampusColors.tonalControlSurface,
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "Rent Rooms",
-                                style = CampusTypography.pillLabel,
-                                color = if (isRoomsActive) CampusColors.onPrimaryPill else CampusColors.textPrimary,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            )
+                            listOf(
+                                Triple("Rent", !isRoomsActive && uiState.filter.mode == FeedMode.RENT) {
+                                    if (isRoomsActive) onCategorySelected("All")
+                                    onModeSelected(FeedMode.RENT)
+                                },
+                                Triple("Buy", !isRoomsActive && uiState.filter.mode == FeedMode.BUY) {
+                                    if (isRoomsActive) onCategorySelected("All")
+                                    onModeSelected(FeedMode.BUY)
+                                },
+                                Triple("Rooms", isRoomsActive) {
+                                    onCategorySelected(if (isRoomsActive) "All" else "Rooms / PG")
+                                },
+                            ).forEach { (label, selectedOption, onClick) ->
+                                val shape = RoundedCornerShape(50)
+                                Surface(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .clip(shape)
+                                        .semantics { selected = selectedOption }
+                                        .clickable(onClick = onClick),
+                                    shape = shape,
+                                    color = if (selectedOption) CampusColors.primaryPill else CampusColors.tonalControlSurface,
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = CampusTypography.pillLabel,
+                                            color = if (selectedOption) CampusColors.onPrimaryPill else CampusColors.textPrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Box {
-                            val selectedCategory = uiState.filter.category ?: "All"
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             GlassSurface(
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 40.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .semantics { contentDescription = "Category filter" }
-                                    .clickable { categoryExpanded = true },
-                                shape = RoundedCornerShape(50),
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .semantics { contentDescription = "Open advanced filters" }
+                                    .clickable(onClick = onOpenFilterSheet),
+                                shape = CircleShape,
+                                tintColor = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.glassSurface,
+                                shadowElevation = 1.dp,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = null,
+                                        tint = CampusColors.textPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+
+                            GlassSurface(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .semantics {
+                                        contentDescription = if (uiState.isSwipeDeckMode) "Switch to list view" else "Switch to swipe cards"
+                                    }
+                                    .clickable(onClick = onToggleViewMode),
+                                shape = CircleShape,
                                 tintColor = CampusColors.glassSurface,
                                 shadowElevation = 1.dp,
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = selectedCategory,
-                                        style = CampusTypography.pillLabel,
-                                        color = CampusColors.textPrimary,
-                                        maxLines = 1,
-                                    )
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        imageVector = if (uiState.isSwipeDeckMode) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewCarousel,
                                         contentDescription = null,
                                         tint = CampusColors.textPrimary,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
-                            }
-                            DropdownMenu(
-                                expanded = categoryExpanded,
-                                onDismissRequest = { categoryExpanded = false },
-                            ) {
-                                FEED_CATEGORIES.forEach { category ->
-                                    DropdownMenuItem(
-                                        text = { Text(category) },
-                                        onClick = {
-                                            categoryExpanded = false
-                                            onCategorySelected(category)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        GlassSurface(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .semantics { contentDescription = "Open advanced filters" }
-                                .clickable(onClick = onOpenFilterSheet),
-                            shape = CircleShape,
-                            tintColor = if (uiState.activeAdvancedFilterCount > 0) CampusColors.accentCta else CampusColors.glassSurface,
-                            shadowElevation = 1.dp,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    tint = CampusColors.textPrimary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-
-                        GlassSurface(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .semantics {
-                                    contentDescription = if (uiState.isSwipeDeckMode) "Switch to list view" else "Switch to swipe cards"
-                                }
-                                .clickable(onClick = onToggleViewMode),
-                            shape = CircleShape,
-                            tintColor = CampusColors.glassSurface,
-                            shadowElevation = 1.dp,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (uiState.isSwipeDeckMode) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewCarousel,
-                                    contentDescription = null,
-                                    tint = CampusColors.textPrimary,
-                                    modifier = Modifier.size(18.dp),
-                                )
                             }
                         }
                     }
                 }
 
-                item(key = "source_and_search") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FeedSourceFilter.entries.forEach { source ->
-                                FilterOptionPill(
-                                    label = source.label,
-                                    selected = uiState.filter.source == source,
-                                    onClick = { onSourceSelected(source) },
-                                    unselectedColor = CampusColors.tonalControlSurface,
-                                )
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = uiState.filter.searchQuery,
-                            onValueChange = onSearchQueryChanged,
-                            placeholder = {
-                                Text(
-                                    text = "Search calculators, PGs, bikes, books...",
-                                    style = CampusTypography.subtitle,
-                                    color = CampusColors.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = null,
-                                    tint = CampusColors.textSecondary,
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(50),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = CampusColors.cardSurface.copy(alpha = 0.85f),
-                                unfocusedContainerColor = CampusColors.glassSurface,
-                                focusedBorderColor = CampusColors.primaryPill,
-                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
-                                focusedTextColor = CampusColors.textPrimary,
-                                unfocusedTextColor = CampusColors.textPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Search listings" },
-                        )
-                    }
+                item(key = "search_bar") {
+                    OutlinedTextField(
+                        value = uiState.filter.searchQuery,
+                        onValueChange = onSearchQueryChanged,
+                        placeholder = {
+                            Text(
+                                text = "Search calculators, PGs, bikes, books...",
+                                style = CampusTypography.subtitle,
+                                color = CampusColors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = CampusColors.textSecondary,
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(50),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = CampusColors.cardSurface.copy(alpha = 0.85f),
+                            unfocusedContainerColor = CampusColors.glassSurface,
+                            focusedBorderColor = CampusColors.primaryPill,
+                            unfocusedBorderColor = Color.White.copy(alpha = 0.55f),
+                            focusedTextColor = CampusColors.textPrimary,
+                            unfocusedTextColor = CampusColors.textPrimary,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = "Search listings" },
+                    )
                 }
 
                 if (uiState.isShowingCachedData && !uiState.offlineBannerMessage.isNullOrBlank()) {
@@ -491,6 +446,8 @@ fun HomeFeedScreen(
                 onDismiss = onDismissFilterSheet,
                 onApply = onApplyAdvancedFilters,
                 onReset = onResetAdvancedFilters,
+                onSelectSource = onSourceSelected,
+                onSelectCategory = onCategorySelected,
             )
         }
     }
