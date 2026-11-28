@@ -85,6 +85,7 @@ internal fun RoomsSection(
     rooms: List<ListingSummary>,
     onListingClick: (String) -> Unit,
     onBookmarkClick: (String) -> Unit,
+    onWhatsAppRentClick: (ListingSummary) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var displayMode by remember { mutableStateOf(RoomDisplayMode.LIST) }
@@ -124,6 +125,7 @@ internal fun RoomsSection(
                             listing = room,
                             onDetailsClick = onListingClick,
                             onBookmarkClick = onBookmarkClick,
+                            onWhatsAppRentClick = { onWhatsAppRentClick(room) },
                         )
                     }
                 }
@@ -137,6 +139,7 @@ internal fun RoomsSection(
                     onSelectRoom = { selectedMapRoomId = it.id },
                     onDetailsClick = onListingClick,
                     onBookmarkClick = onBookmarkClick,
+                    onWhatsAppRentClick = { onWhatsAppRentClick(activeRoom) },
                 )
             }
         }
@@ -202,6 +205,7 @@ internal fun RoomShowcaseCard(
     listing: ListingSummary,
     onDetailsClick: (String) -> Unit,
     onBookmarkClick: (String) -> Unit,
+    onWhatsAppRentClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val imageUrl = listing.thumbnailUrl?.takeIf { it.isNotBlank() }
@@ -377,34 +381,56 @@ internal fun RoomShowcaseCard(
                         )
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        specItems.forEach { (icon, text) ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = CampusColors.cardSurface.copy(alpha = 0.92f),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            specItems.forEach { (icon, text) ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CampusColors.cardSurface.copy(alpha = 0.92f),
                                 ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = CampusColors.textSecondary,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = text,
-                                        style = CampusTypography.chipLabel,
-                                        color = CampusColors.textPrimary,
-                                        maxLines = 1,
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = CampusColors.textSecondary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = text,
+                                            style = CampusTypography.chipLabel,
+                                            color = CampusColors.textPrimary,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(role = Role.Button, onClick = onWhatsAppRentClick),
+                            shape = RoundedCornerShape(50),
+                            color = CampusColors.primaryPill,
+                        ) {
+                            Text(
+                                text = "Rent",
+                                style = CampusTypography.pillLabel,
+                                color = CampusColors.onPrimaryPill,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
@@ -420,6 +446,7 @@ private fun RoomCampusMapView(
     onSelectRoom: (ListingSummary) -> Unit,
     onDetailsClick: (String) -> Unit,
     onBookmarkClick: (String) -> Unit,
+    onWhatsAppRentClick: () -> Unit,
 ) {
     val pinAnchors = listOf(
         Pair(0.16f, 0.28f) to -6f,
@@ -541,6 +568,7 @@ private fun RoomCampusMapView(
             listing = selectedRoom,
             onDetailsClick = onDetailsClick,
             onBookmarkClick = onBookmarkClick,
+            onWhatsAppRentClick = onWhatsAppRentClick,
         )
     }
 }

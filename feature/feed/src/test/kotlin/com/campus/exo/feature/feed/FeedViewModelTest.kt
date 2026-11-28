@@ -59,28 +59,31 @@ class FeedViewModelTest {
     }
 
     @Test
-    fun rentMode_isDefaultAndIncludesP2pRentAndAllVendorTypes() = runTest {
+    fun buyAndSellSection_isDefaultAndIncludesStudentListings() = runTest {
         val viewModel = FeedViewModel(listingRepository, authRepository)
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
         assertEquals("Ratul", state.firstName)
         assertEquals("campus-vit", state.filter.campusId)
-        assertEquals(FeedMode.RENT, state.filter.mode)
+        assertEquals(HomeSection.BUY_SELL, state.activeSection)
+        assertEquals(FeedMode.BUY, state.filter.mode)
         assertEquals(
-            setOf(
-                ListingType.P2P_RENT,
-                ListingType.VENDOR_ROOM,
-                ListingType.VENDOR_BIKE,
-                ListingType.VENDOR_CAR,
-                ListingType.VENDOR_SERVICE,
-            ),
+            setOf(ListingType.P2P_SELL, ListingType.P2P_RENT),
             state.filter.listingTypes,
         )
         assertTrue(state.listings.isNotEmpty())
-        assertTrue(state.listings.none { it.listingType == ListingType.P2P_SELL })
-        assertTrue(state.listings.any { it.listingType == ListingType.P2P_RENT })
-        assertTrue(state.listings.any { it.listingType == ListingType.VENDOR_ROOM })
+        assertTrue(state.listings.all { it.listingType.isP2p })
+
+        viewModel.selectSection(HomeSection.ROOMS)
+        advanceUntilIdle()
+        assertEquals(HomeSection.ROOMS, viewModel.uiState.value.activeSection)
+        assertEquals("Rooms / PG", viewModel.uiState.value.filter.category)
+
+        viewModel.selectSection(HomeSection.VEHICLES)
+        advanceUntilIdle()
+        assertEquals(HomeSection.VEHICLES, viewModel.uiState.value.activeSection)
+        assertEquals(setOf(ListingType.VENDOR_BIKE, ListingType.VENDOR_CAR), viewModel.uiState.value.filter.listingTypes)
     }
 
     @Test

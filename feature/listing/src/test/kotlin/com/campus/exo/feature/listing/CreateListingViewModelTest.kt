@@ -83,6 +83,7 @@ class CreateListingViewModelTest {
         assertTrue(vm.uiState.value.fieldErrors.containsKey("title"))
         assertTrue(vm.uiState.value.fieldErrors.containsKey("pricePaise"))
         assertTrue(vm.uiState.value.fieldErrors.containsKey("photos"))
+        assertTrue(vm.uiState.value.fieldErrors.containsKey("whatsapp"))
         assertTrue(listingRepository.savedDraftInputs.isEmpty())
 
         vm.onListingTypeSelected(ListingType.P2P_SELL)
@@ -90,6 +91,7 @@ class CreateListingViewModelTest {
         vm.onTitleChanged("Casio fx-991EX")
         vm.onPriceChanged("750")
         vm.onMeetupOrAreaChanged("Hostel 4")
+        vm.onAttributeChanged("whatsapp", "9876543210")
         vm.onPhotosAdded(listOf("content://photo/1.jpg"))
 
         vm.effects.test {
@@ -140,6 +142,7 @@ class CreateListingViewModelTest {
         // Supply required room attributes -> submits draft & opens VendorPaymentScreen
         vm.onAttributeChanged("gender", "Boys")
         vm.onAttributeChanged("occupancy", "Single")
+        vm.onAttributeChanged("whatsapp", "9876543210")
         vm.submitListing()
         advanceUntilIdle()
 
@@ -238,6 +241,7 @@ class CreateListingViewModelTest {
         vm.onPhotosAdded(listOf("content://room/1.jpg"))
         vm.onAttributeChanged("gender", "Boys")
         vm.onAttributeChanged("occupancy", "Single")
+        vm.onAttributeChanged("whatsapp", "9876543210")
         vm.submitListing()
         advanceUntilIdle()
 

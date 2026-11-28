@@ -335,6 +335,19 @@ fun CreateListingScreen(
                     )
 
                     OutlinedTextField(
+                        value = uiState.attributes["whatsapp"].orEmpty(),
+                        onValueChange = { onAttributeChanged("whatsapp", it) },
+                        label = { Text("WhatsApp number") },
+                        placeholder = { Text("10-digit WhatsApp number (e.g. 9876543210)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        isError = uiState.fieldErrors.containsKey("whatsapp"),
+                        supportingText = uiState.fieldErrors["whatsapp"]?.let { msg -> { Text(msg) } }
+                            ?: { Text("Buyers & renters message you directly on WhatsApp") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
                         value = uiState.distanceText,
                         onValueChange = onDistanceChanged,
                         label = { Text("Distance from Main Gate (meters)") },

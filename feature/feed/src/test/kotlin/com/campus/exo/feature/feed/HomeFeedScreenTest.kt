@@ -113,14 +113,14 @@ class HomeFeedScreenTest {
         assertTrue(profileClicked)
         composeRule.onNodeWithText("VIT Vellore · 2 km", substring = true).assertDoesNotExist()
         composeRule.onNodeWithText("Hey Ratul, Welcome here").assertIsDisplayed()
-        composeRule.onNodeWithText("Rent").assertIsSelected()
-        composeRule.onNodeWithText("Buy").assertIsDisplayed()
+        composeRule.onNodeWithText("Buy & Sell").assertIsSelected()
         composeRule.onNodeWithText("Rooms").assertIsDisplayed()
+        composeRule.onNodeWithText("Bikes & Cars").assertIsDisplayed()
         composeRule.onNodeWithText("Students").assertDoesNotExist()
         composeRule.onNodeWithText("Local Partners").assertDoesNotExist()
         composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("Details").performScrollTo().performClick()
+        composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").performClick()
         assertEquals("listing-1", clickedListingId)
     }
 
@@ -236,9 +236,8 @@ class HomeFeedScreenTest {
 
     @Test
     fun homeFeedScreen_modeSourceCategoryAndSearchTriggerCallbacks() {
-        var selectedMode: FeedMode? = null
-        var selectedSource: FeedSourceFilter? = null
-        var selectedCategory: String? = null
+        var selectedSection: HomeSection? = null
+        var selectedWhatsappListing: ListingSummary? = null
         var lastQuery = ""
 
         composeRule.setContent {
@@ -247,13 +246,15 @@ class HomeFeedScreenTest {
                     uiState = FeedUiState(
                         firstName = "Ratul",
                         activeCampus = sampleCampuses.first(),
-                        filter = FeedFilter(campusId = "campus-vit", mode = FeedMode.RENT),
-                        listings = listOf(sampleListing),
+                        filter = FeedFilter(campusId = "campus-vit", mode = FeedMode.BUY),
+                        listings = listOf(sampleListing.copy(listingType = ListingType.P2P_SELL, priceUnit = PriceUnit.ITEM)),
                         isLoading = false,
                     ),
-                    onModeSelected = { selectedMode = it },
-                    onSourceSelected = { selectedSource = it },
-                    onCategorySelected = { selectedCategory = it },
+                    onModeSelected = {},
+                    onSectionSelected = { selectedSection = it },
+                    onWhatsAppClick = { selectedWhatsappListing = it },
+                    onSourceSelected = {},
+                    onCategorySelected = {},
                     onSearchQueryChanged = { lastQuery = it },
                     onRefresh = {},
                     onOpenCampusPicker = {},
@@ -268,14 +269,17 @@ class HomeFeedScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Buy").performClick()
-        assertEquals(FeedMode.BUY, selectedMode)
-
-        composeRule.onNodeWithText("Rooms").performClick()
-        assertEquals("Rooms / PG", selectedCategory)
-
         composeRule.onNodeWithContentDescription("Search listings").performTextInput("Casio")
         assertEquals("Casio", lastQuery)
+
+        composeRule.onNodeWithText("Rooms").performClick()
+        assertEquals(HomeSection.ROOMS, selectedSection)
+
+        composeRule.onNodeWithText("Bikes & Cars").performClick()
+        assertEquals(HomeSection.VEHICLES, selectedSection)
+
+        composeRule.onNodeWithText("Buy").performScrollTo().performClick()
+        assertEquals("listing-1", selectedWhatsappListing?.id)
     }
 
     @Test

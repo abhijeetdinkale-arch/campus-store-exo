@@ -282,6 +282,7 @@ private fun buildSpecChips(listing: ListingSummary): List<String> {
     for ((rawKey, rawValue) in listing.attributes) {
         if (chips.size >= MAX_SPEC_CHIPS) break
         val key = rawKey.trim()
+        if (key.equals("whatsapp", ignoreCase = true)) continue
         val value = rawValue.trim()
         if (value.isBlank()) continue
 

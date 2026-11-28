@@ -68,8 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import androidx.compose.ui.platform.LocalContext
 import com.campus.exo.core.designsystem.components.GlassSurface
 import com.campus.exo.core.designsystem.components.SpecChip
+import com.campus.exo.core.designsystem.util.WhatsAppLauncher
 import com.campus.exo.core.designsystem.theme.CampusColors
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.designsystem.theme.CampusTypography
@@ -111,12 +113,26 @@ fun ListingDetailRoute(
         }
     }
 
+    val context = LocalContext.current
     ListingDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onChatClick = viewModel::openChat,
         onToggleBookmark = viewModel::toggleBookmark,
-        onOpenOfferOrInquiry = viewModel::openOfferOrInquirySheet,
+        onOpenOfferOrInquiry = {
+            val detail = uiState.listing
+            if (detail != null) {
+                WhatsAppLauncher.openListingWhatsApp(
+                    context = context,
+                    rawWhatsappNumber = detail.attributes["whatsapp"],
+                    listingType = detail.listingType,
+                    sellerName = detail.owner.businessName?.takeIf { it.isNotBlank() } ?: detail.owner.fullName,
+                    title = detail.title,
+                    pricePaise = detail.pricePaise,
+                    priceUnitSuffix = detail.priceUnit.suffix,
+                )
+            }
+        },
         onDismissOfferSheet = viewModel::dismissOfferOrInquirySheet,
         onSubmitOffer = viewModel::submitOffer,
         onSubmitVisitInquiry = viewModel::submitVisitInquiry,
@@ -385,33 +401,13 @@ private fun DetailContent(
                 )
             }
 
-            // Privacy rule: Chat + Bookmark butter-yellow circular actions ONLY (no Call button)
+            // Bookmark action ONLY (direct WhatsApp replaces in-app chat & never exposes raw Call)
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!isOwner) {
-                    Surface(
-                        shape = CircleShape,
-                        color = CampusColors.accentCta,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .semantics { contentDescription = "Chat with seller" }
-                            .clickable(onClick = onChatClick),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                contentDescription = null,
-                                tint = CampusColors.onAccentCta,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
                 Surface(
                     shape = CircleShape,
                     color = CampusColors.accentCta,
@@ -493,7 +489,9 @@ private fun DetailContent(
                 SpecChip(listing.category, containerColor = CampusColors.tonalControlSurface)
                 listing.condition?.let { SpecChip(it.label, containerColor = CampusColors.tonalControlSurface) }
                 listing.attributes.entries.forEach { (k, v) ->
-                    if (v.isNotBlank()) SpecChip("${k.replace('_', ' ')}: $v", containerColor = CampusColors.tonalControlSurface)
+                    if (v.isNotBlank() && !k.equals("whatsapp", ignoreCase = true)) {
+                        SpecChip("${k.replace('_', ' ')}: $v", containerColor = CampusColors.tonalControlSurface)
+                    }
                 }
             }
 
@@ -592,21 +590,10 @@ private fun DetailBottomBar(
                     color = CampusColors.textPrimary,
                 )
                 Text(
-                    text = if (listing.listingType.isP2p) "In-app chat only" else "No phone numbers exposed",
+                    text = "Direct message via WhatsApp",
                     style = CampusTypography.chipLabel,
                     color = CampusColors.textSecondary,
                 )
-            }
-            if (!isOwner) {
-                OutlinedButton(
-                    onClick = onChatClick,
-                    enabled = !isSubmitting,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, CampusColors.cardBorder),
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text("Chat", color = CampusColors.textPrimary)
-                }
             }
             val isReservedP2p = !isOwner &&
                 listing.listingType.isP2p &&
@@ -624,8 +611,8 @@ private fun DetailBottomBar(
                 val label = when {
                     isOwner -> "Edit Listing"
                     isReservedP2p -> "Reserved"
-                    listing.listingType.isP2p -> "Make Offer"
-                    else -> "Request Visit / Book"
+                    listing.listingType == ListingType.P2P_SELL -> "Buy on WhatsApp"
+                    else -> "Rent on WhatsApp"
                 }
                 Text(text = label, style = CampusTypography.pillLabel)
             }

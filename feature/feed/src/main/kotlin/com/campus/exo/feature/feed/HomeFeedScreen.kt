@@ -67,7 +67,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.campus.exo.core.designsystem.util.WhatsAppLauncher
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -121,9 +123,12 @@ fun HomeFeedRoute(
         }
     }
 
+    val context = LocalContext.current
+
     HomeFeedScreen(
         uiState = uiState,
         onModeSelected = viewModel::onModeSelected,
+        onSectionSelected = viewModel::selectSection,
         onSourceSelected = viewModel::onSourceSelected,
         onCategorySelected = viewModel::onCategorySelected,
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
@@ -144,6 +149,17 @@ fun HomeFeedRoute(
         onUndoSwipe = viewModel::undoSwipe,
         onResetDeck = viewModel::resetDeck,
         onBookmarkClick = viewModel::toggleBookmark,
+        onWhatsAppClick = { listing ->
+            WhatsAppLauncher.openListingWhatsApp(
+                context = context,
+                rawWhatsappNumber = listing.attributes["whatsapp"],
+                listingType = listing.listingType,
+                sellerName = listing.ownerName.ifBlank { listing.ownerBadge },
+                title = listing.title,
+                pricePaise = listing.pricePaise,
+                priceUnitSuffix = listing.priceUnit.suffix,
+            )
+        },
         modifier = modifier,
     )
 }
@@ -182,6 +198,8 @@ fun HomeFeedScreen(
     onUndoSwipe: () -> Unit = {},
     onResetDeck: () -> Unit = {},
     onBookmarkClick: (String) -> Unit = {},
+    onSectionSelected: (HomeSection) -> Unit = {},
+    onWhatsAppClick: (ListingSummary) -> Unit = {},
 ) {
     var categoryExpanded by remember { mutableStateOf(false) }
 
@@ -217,45 +235,36 @@ fun HomeFeedScreen(
                 }
 
                 item(key = "mode_and_category") {
-                    val isRoomsActive = uiState.filter.category == "Rooms / PG"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            listOf(
-                                Triple("Rent", !isRoomsActive && uiState.filter.mode == FeedMode.RENT) {
-                                    if (isRoomsActive) onCategorySelected("All")
-                                    onModeSelected(FeedMode.RENT)
-                                },
-                                Triple("Buy", !isRoomsActive && uiState.filter.mode == FeedMode.BUY) {
-                                    if (isRoomsActive) onCategorySelected("All")
-                                    onModeSelected(FeedMode.BUY)
-                                },
-                                Triple("Rooms", isRoomsActive) {
-                                    onCategorySelected(if (isRoomsActive) "All" else "Rooms / PG")
-                                },
-                            ).forEach { (label, selectedOption, onClick) ->
+                            HomeSection.entries.forEach { section ->
+                                val selectedOption = uiState.activeSection == section
                                 val shape = RoundedCornerShape(50)
                                 Surface(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 40.dp)
                                         .clip(shape)
                                         .semantics { selected = selectedOption }
-                                        .clickable(onClick = onClick),
+                                        .clickable { onSectionSelected(section) },
                                     shape = shape,
                                     color = if (selectedOption) CampusColors.primaryPill else CampusColors.tonalControlSurface,
                                 ) {
                                     Box(
-                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            text = label,
+                                            text = section.label,
                                             style = CampusTypography.pillLabel,
                                             color = if (selectedOption) CampusColors.onPrimaryPill else CampusColors.textPrimary,
                                             maxLines = 1,
@@ -266,6 +275,7 @@ fun HomeFeedScreen(
                         }
 
                         Row(
+                            modifier = Modifier.padding(start = 8.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -402,12 +412,24 @@ fun HomeFeedScreen(
                         }
                     }
 
-                    uiState.filter.category == "Rooms / PG" -> {
+                    uiState.activeSection == HomeSection.ROOMS || uiState.filter.category == "Rooms / PG" -> {
                         item(key = "rooms_section") {
                             RoomsSection(
                                 rooms = uiState.listings,
                                 onListingClick = onListingClick,
                                 onBookmarkClick = onBookmarkClick,
+                                onWhatsAppRentClick = onWhatsAppClick,
+                            )
+                        }
+                    }
+
+                    uiState.activeSection == HomeSection.VEHICLES -> {
+                        item(key = "vehicles_section") {
+                            VehiclesSection(
+                                vehicles = uiState.listings,
+                                onListingClick = onListingClick,
+                                onBookmarkClick = onBookmarkClick,
+                                onWhatsAppRentClick = onWhatsAppClick,
                             )
                         }
                     }
@@ -424,6 +446,7 @@ fun HomeFeedScreen(
                                 onResetDeck = onResetDeck,
                                 onSwitchToList = onToggleViewMode,
                                 onDetailsClick = onListingClick,
+                                onWhatsAppClick = onWhatsAppClick,
                             )
                         }
                     }
@@ -464,6 +487,7 @@ private fun SwipeListingDeck(
     onResetDeck: () -> Unit,
     onSwitchToList: () -> Unit,
     onDetailsClick: (String) -> Unit,
+    onWhatsAppClick: (ListingSummary) -> Unit,
 ) {
     if (listings.isEmpty()) {
         Surface(
@@ -600,6 +624,7 @@ private fun SwipeListingDeck(
                     TallSwipeShoppingCard(
                         listing = nextListing,
                         onDetailsClick = {},
+                        onWhatsAppClick = {},
                     )
                 }
             }
@@ -645,6 +670,7 @@ private fun SwipeListingDeck(
                     TallSwipeShoppingCard(
                         listing = topListing,
                         onDetailsClick = onDetailsClick,
+                        onWhatsAppClick = onWhatsAppClick,
                     )
 
                     val swipeProgress = (abs(offsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
@@ -692,6 +718,7 @@ private fun SwipeListingDeck(
 private fun TallSwipeShoppingCard(
     listing: ListingSummary,
     onDetailsClick: (String) -> Unit,
+    onWhatsAppClick: (ListingSummary) -> Unit,
 ) {
     val imageUrl = listing.thumbnailUrl?.takeIf { it.isNotBlank() }
         ?: listing.imageUrls.firstOrNull { it.isNotBlank() }
@@ -712,7 +739,9 @@ private fun TallSwipeShoppingCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(448.dp),
+            .height(448.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .clickable { onDetailsClick(listing.id) },
         shape = RoundedCornerShape(30.dp),
         color = CampusColors.cardSurface,
         border = BorderStroke(1.dp, CampusColors.cardBorder),
@@ -855,9 +884,12 @@ private fun TallSwipeShoppingCard(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         listing.condition?.let { SpecChip(text = it.label) }
-                        listing.attributes.entries.take(2).forEach { (k, v) ->
-                            if (v.isNotBlank()) SpecChip(text = "$k: $v")
-                        }
+                        listing.attributes.entries
+                            .filterNot { it.key.equals("whatsapp", ignoreCase = true) }
+                            .take(2)
+                            .forEach { (k, v) ->
+                                if (v.isNotBlank()) SpecChip(text = "$k: $v")
+                            }
                     }
 
                     Spacer(modifier = Modifier.size(8.dp))
@@ -866,7 +898,7 @@ private fun TallSwipeShoppingCard(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 40.dp)
                             .clip(RoundedCornerShape(50))
-                            .clickable(role = Role.Button) { onDetailsClick(listing.id) },
+                            .clickable(role = Role.Button) { onWhatsAppClick(listing) },
                         shape = RoundedCornerShape(50),
                         color = CampusColors.accentCta,
                     ) {
@@ -876,7 +908,7 @@ private fun TallSwipeShoppingCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Details",
+                                text = if (listing.listingType == ListingType.P2P_SELL) "Buy" else "Rent",
                                 style = CampusTypography.pillLabel,
                                 color = CampusColors.onAccentCta,
                             )

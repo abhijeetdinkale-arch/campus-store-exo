@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.Badge
@@ -46,7 +45,6 @@ enum class TopLevelTab(val label: String) {
     HOME("Home"),
     SAVED("Saved"),
     SELL("Sell"),
-    CHATS("Chats"),
     PROFILE("Profile"),
 }
 
@@ -54,17 +52,16 @@ private fun TopLevelTab.icon(): ImageVector = when (this) {
     TopLevelTab.HOME -> Icons.Rounded.Home
     TopLevelTab.SAVED -> Icons.Rounded.BookmarkBorder
     TopLevelTab.SELL -> Icons.Rounded.AddCircleOutline
-    TopLevelTab.CHATS -> Icons.Rounded.ChatBubbleOutline
     TopLevelTab.PROFILE -> Icons.Rounded.PersonOutline
 }
 
 /**
- * Floating editorial pill bottom bar with active pill highlight and optional unread chat counter.
+ * Floating editorial pill bottom bar with active pill highlight (no in-app Chat tab).
  */
 @Composable
 fun FloatingNavBar(
     currentTab: TopLevelTab,
-    unreadChats: Int,
+    unreadChats: Int = 0,
     onSelectTab: (TopLevelTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -88,7 +85,7 @@ fun FloatingNavBar(
             TopLevelTab.entries.forEach { tab ->
                 val isSelected = tab == currentTab
                 val itemShape = RoundedCornerShape(24.dp)
-                val badgeCount = if (tab == TopLevelTab.CHATS && unreadChats > 0) unreadChats else 0
+                val badgeCount = if (tab == TopLevelTab.SAVED && unreadChats > 0) unreadChats else 0
 
                 Box(
                     modifier = Modifier
@@ -185,7 +182,7 @@ private fun FloatingNavBarDarkPreview() {
                 .padding(16.dp),
         ) {
             FloatingNavBar(
-                currentTab = TopLevelTab.CHATS,
+                currentTab = TopLevelTab.SAVED,
                 unreadChats = 12,
                 onSelectTab = {},
             )

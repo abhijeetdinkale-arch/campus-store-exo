@@ -73,9 +73,9 @@ class AppNavigationTest {
     fun topLevelNavBarVisibility_showsOnlyOnMainTabs() {
         assertTrue(shouldShowBottomBar(HomeKey))
         assertTrue(shouldShowBottomBar(SavedKey))
-        assertTrue(shouldShowBottomBar(InboxKey))
         assertTrue(shouldShowBottomBar(ProfileKey))
 
+        assertFalse(shouldShowBottomBar(InboxKey))
         assertFalse(shouldShowBottomBar(LoginKey))
         assertFalse(shouldShowBottomBar(OnboardingKey))
         assertFalse(shouldShowBottomBar(CreateListingKey()))

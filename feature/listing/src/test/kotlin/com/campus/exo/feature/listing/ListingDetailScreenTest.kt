@@ -92,10 +92,9 @@ class ListingDetailScreenTest {
     )
 
     @Test
-    fun p2pDetail_showsChatAndBookmarkNeverCall_andShowsMakeOffer() {
-        var chatClicked = false
+    fun p2pDetail_showsBuyOnWhatsAppAndBookmarkNeverChatOrCall() {
         var bookmarkClicked = false
-        var makeOfferOpened = false
+        var buyClicked = false
 
         composeRule.setContent {
             CampusTheme(darkTheme = false) {
@@ -106,9 +105,9 @@ class ListingDetailScreenTest {
                         isOwner = false,
                     ),
                     onBack = {},
-                    onChatClick = { chatClicked = true },
+                    onChatClick = {},
                     onToggleBookmark = { bookmarkClicked = true },
-                    onOpenOfferOrInquiry = { makeOfferOpened = true },
+                    onOpenOfferOrInquiry = { buyClicked = true },
                     onDismissOfferSheet = {},
                     onSubmitOffer = { _, _, _ -> },
                     onSubmitVisitInquiry = { _, _, _, _ -> },
@@ -122,22 +121,18 @@ class ListingDetailScreenTest {
         }
 
         composeRule.onNodeWithText("Casio fx-991EX Scientific Calculator").assertIsDisplayed()
-        composeRule.onNodeWithText("Make Offer").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Chat with seller").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Buy on WhatsApp").assertIsDisplayed().performClick()
         composeRule.onNodeWithContentDescription("Bookmark listing").assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Make Offer").performClick()
-
-        // Privacy rule: Call button must NEVER exist
+        assertEquals(0, composeRule.onAllNodesWithContentDescription("Chat with seller").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithText("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithContentDescription("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
-        assertTrue(chatClicked)
         assertTrue(bookmarkClicked)
-        assertTrue(makeOfferOpened)
+        assertTrue(buyClicked)
     }
 
     @Test
-    fun vendorDetail_showsRequestVisitOrBookAndNeverCall() {
-        var inquiryOpened = false
+    fun vendorDetail_showsRentOnWhatsAppAndNeverCall() {
+        var rentClicked = false
 
         composeRule.setContent {
             CampusTheme(darkTheme = true) {
@@ -150,7 +145,7 @@ class ListingDetailScreenTest {
                     onBack = {},
                     onChatClick = {},
                     onToggleBookmark = {},
-                    onOpenOfferOrInquiry = { inquiryOpened = true },
+                    onOpenOfferOrInquiry = { rentClicked = true },
                     onDismissOfferSheet = {},
                     onSubmitOffer = { _, _, _ -> },
                     onSubmitVisitInquiry = { _, _, _, _ -> },
@@ -164,14 +159,14 @@ class ListingDetailScreenTest {
         }
 
         composeRule.onNodeWithText("Sunview Single AC Room").assertIsDisplayed()
-        composeRule.onNodeWithText("Request Visit / Book").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Rent on WhatsApp").assertIsDisplayed().performClick()
         assertEquals(0, composeRule.onAllNodesWithText("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithContentDescription("Call", substring = true, ignoreCase = true).fetchSemanticsNodes().size)
-        assertTrue(inquiryOpened)
+        assertTrue(rentClicked)
     }
 
     @Test
-    fun p2pReservedDetail_showsDisabledReservedButtonInsteadOfMakeOffer() {
+    fun p2pReservedDetail_showsDisabledReservedButtonInsteadOfBuyOnWhatsApp() {
         composeRule.setContent {
             CampusTheme(darkTheme = false) {
                 ListingDetailScreen(
@@ -197,7 +192,7 @@ class ListingDetailScreenTest {
         }
 
         composeRule.onNodeWithText("Reserved").assertIsDisplayed().assertIsNotEnabled()
-        assertEquals(0, composeRule.onAllNodesWithText("Make Offer").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Buy on WhatsApp").fetchSemanticsNodes().size)
     }
 
     @Test

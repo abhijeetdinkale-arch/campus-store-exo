@@ -159,22 +159,43 @@ class ListingCardTest {
         composeRule.onNodeWithText("Deposit ₹500").assertIsDisplayed()
         composeRule.onNodeWithText("99+").assertIsDisplayed()
 
-        val iconBounds = composeRule.onNodeWithTag("nav_icon_CHATS", useUnmergedTree = true).getBoundsInRoot()
-        val badgeBounds = composeRule.onNodeWithTag("nav_badge_CHATS", useUnmergedTree = true).getBoundsInRoot()
+        val iconBounds = composeRule.onNodeWithTag("nav_icon_SAVED", useUnmergedTree = true).getBoundsInRoot()
+        val badgeBounds = composeRule.onNodeWithTag("nav_badge_SAVED", useUnmergedTree = true).getBoundsInRoot()
         val iconCenterY = (iconBounds.top + iconBounds.bottom) / 2
         assertTrue(
-            "Expected badge ($badgeBounds) to sit offset to the top-right without occluding chat icon ($iconBounds)",
+            "Expected badge ($badgeBounds) to sit offset to the top-right without occluding saved icon ($iconBounds)",
             badgeBounds.left >= iconBounds.right &&
                 badgeBounds.top < iconCenterY,
         )
 
-        composeRule.onNodeWithContentDescription("Chats").performClick()
-        assertEquals(TopLevelTab.CHATS, selectedTab)
+        composeRule.onNodeWithContentDescription("Profile").performClick()
+        assertEquals(TopLevelTab.PROFILE, selectedTab)
     }
 
     @Test
     fun greetingAnnotatedString_buildsEditorialGreetingText() {
         val annotated = CampusTypography.greetingAnnotatedString(highlight = "Ratul")
         assertEquals("Hey Ratul, Welcome here", annotated.text)
+    }
+
+    @Test
+    fun whatsAppMessageBuilder_formatsBuyAndRentMessagesCleanly() {
+        val buyMsg = com.campus.exo.core.designsystem.util.WhatsAppLauncher.buildMessage(
+            listingType = ListingType.P2P_SELL,
+            sellerName = "Ananya Verma",
+            title = "Casio fx-991EX",
+            pricePaise = 65_000L,
+            priceUnitSuffix = "",
+        )
+        assertTrue(buyMsg.contains("Hey Ananya Verma, I wanna buy"))
+
+        val bikeMsg = com.campus.exo.core.designsystem.util.WhatsAppLauncher.buildMessage(
+            listingType = ListingType.VENDOR_BIKE,
+            sellerName = "Karthik Motors",
+            title = "Activa 6G",
+            pricePaise = 35_000L,
+            priceUnitSuffix = "/day",
+        )
+        assertTrue(bikeMsg.contains("Hey Karthik Motors, I wanna rent"))
     }
 }

@@ -89,13 +89,12 @@ fun resolveInitialDestination(authState: AuthState): CampusNavKey = when (authSt
 }
 
 fun shouldShowBottomBar(key: NavKey?): Boolean = when (key) {
-    HomeKey, SavedKey, InboxKey, ProfileKey -> true
+    HomeKey, SavedKey, ProfileKey -> true
     else -> false
 }
 
 private fun NavKey?.toTopLevelTab(): TopLevelTab = when (this) {
     SavedKey -> TopLevelTab.SAVED
-    InboxKey -> TopLevelTab.CHATS
     ProfileKey -> TopLevelTab.PROFILE
     else -> TopLevelTab.HOME
 }
@@ -264,7 +263,7 @@ fun AppNavigation(
                     onNavigateToDetail = { listingId -> backStack.add(ListingDetailKey(listingId)) },
                     onNavigateToSell = { backStack.add(CreateListingKey()) },
                     onMenuClick = { backStack.add(ProfileKey) },
-                    onNotificationClick = { backStack.add(InboxKey) },
+                    onNotificationClick = { backStack.add(SavedKey) },
                 )
             }
             entry<SavedKey> {
@@ -334,7 +333,6 @@ fun AppNavigation(
                             TopLevelTab.HOME -> switchTopLevelTab(backStack, HomeKey)
                             TopLevelTab.SAVED -> switchTopLevelTab(backStack, SavedKey)
                             TopLevelTab.SELL -> backStack.add(CreateListingKey())
-                            TopLevelTab.CHATS -> switchTopLevelTab(backStack, InboxKey)
                             TopLevelTab.PROFILE -> switchTopLevelTab(backStack, ProfileKey)
                         }
                     },

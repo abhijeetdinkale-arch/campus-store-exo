@@ -291,8 +291,13 @@ class CreateListingViewModel @Inject constructor(
         )
 
         val validation = ListingValidator.validate(input, state.userRole)
-        if (!validation.isValid) {
-            _uiState.update { it.copy(fieldErrors = validation.errors, errorMessage = "Fix highlighted fields") }
+        val mergedErrors = validation.errors.toMutableMap()
+        val whatsappDigits = state.attributes["whatsapp"].orEmpty().filter { it.isDigit() }
+        if (whatsappDigits.length < 10) {
+            mergedErrors["whatsapp"] = "Enter a valid 10-digit WhatsApp number"
+        }
+        if (mergedErrors.isNotEmpty()) {
+            _uiState.update { it.copy(fieldErrors = mergedErrors, errorMessage = "Fix highlighted fields") }
             return
         }
 

@@ -29,14 +29,21 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class HomeSection(val label: String) {
+    BUY_SELL("Buy & Sell"),
+    ROOMS("Rooms"),
+    VEHICLES("Bikes & Cars"),
+}
+
 data class FeedUiState(
     val firstName: String = "",
     val campuses: List<Campus> = emptyList(),
     val activeCampus: Campus? = null,
+    val activeSection: HomeSection = HomeSection.BUY_SELL,
     val filter: FeedFilter = FeedFilter(
         campusId = "",
-        mode = FeedMode.RENT,
-        listingTypes = RENT_LISTING_TYPES,
+        mode = FeedMode.BUY,
+        listingTypes = STUDENT_MARKET_TYPES,
     ),
     val listings: List<ListingSummary> = emptyList(),
     val savedListings: List<ListingSummary> = emptyList(),
@@ -69,6 +76,11 @@ sealed interface FeedEffect {
     data object NavigateToCreateListing : FeedEffect
 }
 
+val STUDENT_MARKET_TYPES: Set<ListingType> = setOf(
+    ListingType.P2P_SELL,
+    ListingType.P2P_RENT,
+)
+
 val RENT_LISTING_TYPES: Set<ListingType> = setOf(
     ListingType.P2P_RENT,
     ListingType.VENDOR_ROOM,
@@ -78,6 +90,11 @@ val RENT_LISTING_TYPES: Set<ListingType> = setOf(
 )
 
 val BUY_LISTING_TYPES: Set<ListingType> = setOf(ListingType.P2P_SELL)
+
+val VEHICLE_LISTING_TYPES: Set<ListingType> = setOf(
+    ListingType.VENDOR_BIKE,
+    ListingType.VENDOR_CAR,
+)
 
 val FEED_CATEGORIES: List<String> = listOf(
     "All",
@@ -186,6 +203,29 @@ class FeedViewModel @Inject constructor(
                 .collect { saved ->
                     _uiState.update { it.copy(savedListings = saved) }
                 }
+        }
+    }
+
+    fun selectSection(section: HomeSection) {
+        val (targetMode, targetTypes, targetCategory) = when (section) {
+            HomeSection.BUY_SELL -> Triple(FeedMode.BUY, STUDENT_MARKET_TYPES, null)
+            HomeSection.ROOMS -> Triple(FeedMode.RENT, setOf(ListingType.VENDOR_ROOM), "Rooms / PG")
+            HomeSection.VEHICLES -> Triple(FeedMode.RENT, VEHICLE_LISTING_TYPES, null)
+        }
+        _uiState.update { state ->
+            state.copy(
+                activeSection = section,
+                swipedListingIds = emptyList(),
+                filter = state.filter.copy(
+                    mode = targetMode,
+                    listingTypes = targetTypes,
+                    category = targetCategory,
+                ),
+            )
+        }
+        val updated = _uiState.value.filter
+        if (updated.campusId.isNotBlank()) {
+            triggerRefresh(updated)
         }
     }
 
