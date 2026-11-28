@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircleOutline
@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -100,31 +103,39 @@ fun FloatingNavBar(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box {
+                        BadgedBox(
+                            modifier = Modifier.padding(
+                                end = if (badgeCount > 0) 16.dp else 0.dp,
+                            ),
+                            badge = {
+                                if (badgeCount > 0) {
+                                    val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
+                                    Badge(
+                                        modifier = Modifier
+                                            .offset(x = 12.dp, y = (-4).dp)
+                                            .testTag("nav_badge_${tab.name}"),
+                                        containerColor = CampusColors.accentCta,
+                                        contentColor = CampusColors.onAccentCta,
+                                    ) {
+                                        Text(
+                                            text = badgeText,
+                                            style = CampusTypography.badgeLabel,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            },
+                        ) {
                             Icon(
                                 imageVector = tab.icon(),
                                 contentDescription = null,
                                 tint = if (isSelected) CampusColors.onPrimaryPill else CampusColors.textSecondary,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .testTag("nav_icon_${tab.name}"),
                             )
-                            if (badgeCount > 0) {
-                                val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
-                                Surface(
-                                    modifier = Modifier.align(Alignment.TopEnd),
-                                    shape = CircleShape,
-                                    color = CampusColors.accentCta,
-                                ) {
-                                    Text(
-                                        text = badgeText,
-                                        style = CampusTypography.badgeLabel,
-                                        color = CampusColors.onAccentCta,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                    )
-                                }
-                            }
                         }
                         if (isSelected) {
                             Text(

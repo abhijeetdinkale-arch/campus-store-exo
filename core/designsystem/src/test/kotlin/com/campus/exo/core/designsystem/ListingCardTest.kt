@@ -3,8 +3,10 @@ package com.campus.exo.core.designsystem
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.campus.exo.core.designsystem.components.FloatingNavBar
@@ -21,6 +23,7 @@ import com.campus.exo.core.domain.model.ListingType
 import com.campus.exo.core.domain.model.PriceUnit
 import com.campus.exo.core.domain.model.UserRole
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +112,7 @@ class ListingCardTest {
             ownerRole = UserRole.VENDOR,
             ownerBadge = "",
             ownerName = "Sunview PG",
+            thumbnailUrl = "https://example.com/room.jpg",
         )
 
         composeRule.setContent {
@@ -156,6 +160,16 @@ class ListingCardTest {
 
         composeRule.onNodeWithText("Deposit ₹500").assertIsDisplayed()
         composeRule.onNodeWithText("99+").assertIsDisplayed()
+
+        val iconBounds = composeRule.onNodeWithTag("nav_icon_CHATS", useUnmergedTree = true).getBoundsInRoot()
+        val badgeBounds = composeRule.onNodeWithTag("nav_badge_CHATS", useUnmergedTree = true).getBoundsInRoot()
+        val iconCenterY = (iconBounds.top + iconBounds.bottom) / 2
+        assertTrue(
+            "Expected badge ($badgeBounds) to sit offset to the top-right without occluding chat icon ($iconBounds)",
+            badgeBounds.left >= iconBounds.right &&
+                badgeBounds.top < iconCenterY,
+        )
+
         composeRule.onNodeWithContentDescription("Chats").performClick()
         assertEquals(TopLevelTab.CHATS, selectedTab)
     }

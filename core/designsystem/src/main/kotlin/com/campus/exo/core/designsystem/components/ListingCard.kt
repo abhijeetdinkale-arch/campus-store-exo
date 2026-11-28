@@ -35,6 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.campus.exo.core.designsystem.theme.CampusColors
 import com.campus.exo.core.designsystem.theme.CampusTheme
 import com.campus.exo.core.designsystem.theme.CampusTypography
@@ -173,17 +178,20 @@ fun ListingCard(
                     .clip(mediaShape)
                     .background(CampusColors.mediaPlaceholder),
             ) {
+                var showPlaceholder by remember(imageUrl) { mutableStateOf(true) }
+                if (imageUrl == null || showPlaceholder) {
+                    MediaPlaceholderBox(categoryIcon)
+                }
                 if (imageUrl != null) {
-                    SubcomposeAsyncImage(
+                    AsyncImage(
                         model = imageUrl,
                         contentDescription = listing.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
-                        loading = { MediaPlaceholderBox(categoryIcon) },
-                        error = { MediaPlaceholderBox(categoryIcon) },
+                        onState = { state ->
+                            showPlaceholder = state !is AsyncImagePainter.State.Success
+                        },
                     )
-                } else {
-                    MediaPlaceholderBox(categoryIcon)
                 }
 
                 Surface(
