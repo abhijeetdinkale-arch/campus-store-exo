@@ -261,7 +261,8 @@ class OnboardingScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Continue without login").performScrollTo().performClick()
+        composeRule.onNodeWithText("Continue with Email").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue without signing in →").performScrollTo().performClick()
         assertTrue(guestClicked)
     }
 }

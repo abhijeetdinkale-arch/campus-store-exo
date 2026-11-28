@@ -3,6 +3,7 @@ package com.campus.exo.feature.auth
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -41,12 +43,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -129,74 +136,97 @@ fun LoginScreen(
     modifier: Modifier = Modifier,
     onContinueAsGuestClick: () -> Unit = {},
 ) {
+    var isSignUpMode by remember { mutableStateOf(true) }
+    var showEmailForm by remember(uiState.email, uiState.otpStep) {
+        mutableStateOf(uiState.email.isNotBlank() || uiState.otpStep is EmailOtpStep.OtpSent)
+    }
+    val heroWeight = if (showEmailForm) 0.24f else 0.44f
+    val sheetWeight = 1f - heroWeight
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(CampusColors.canvasBackground)
+            .background(CampusPalette.LogoCreamBackground)
             .statusBarsPadding()
             .imePadding(),
     ) {
-        // Foodsy-style top hero stage on editorial slate canvas
-        Column(
+        // Foodsy-style top hero stage with seamless Campus Store logo centered on warm cream
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .weight(heroWeight)
+                .padding(horizontal = 28.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = CampusPalette.LogoCreamBackground,
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
-            ) {
-                Image(
-                    painter = painterResource(id = DesignSystemR.drawable.campus_store_logo),
-                    contentDescription = "Campus Store logo",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .height(82.dp)
-                        .fillMaxWidth(0.58f)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-            Text(
-                text = "Campus essentials, rentals & nearby stays",
-                style = CampusTypography.subtitle,
-                color = CampusColors.textSecondary,
+            Image(
+                painter = painterResource(id = DesignSystemR.drawable.campus_store_logo),
+                contentDescription = "Campus Store logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth(0.76f)
+                    .height(if (showEmailForm) 96.dp else 168.dp),
             )
         }
 
-        // Elevated Foodsy-style rounded bottom sheet card
+        // Elevated Foodsy-style white bottom sheet card
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(sheetWeight),
             shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             color = CampusColors.cardSurface,
-            border = BorderStroke(1.dp, CampusColors.cardBorder),
-            shadowElevation = 6.dp,
+            shadowElevation = 8.dp,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 22.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
+                // Segmented Sign Up / Sign In pill (cobalt blue active pill replacing Foodsy purple)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = CampusColors.chipSurface,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                    ) {
+                        listOf(true to "Sign Up", false to "Sign In").forEach { (signUpTab, label) ->
+                            val selected = isSignUpMode == signUpTab
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) CampusPalette.LogoCobaltBlue else Color.Transparent)
+                                    .clickable { isSignUpMode = signUpTab },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = CampusTypography.pillLabel.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (selected) Color.White else CampusColors.textSecondary,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = CampusTypography.greetingAnnotatedString(
-                            prefix = "Welcome to ",
-                            highlight = "Campus",
-                            suffix = " Store",
-                        ),
+                        text = if (isSignUpMode) "Create account" else "Welcome back",
                         style = CampusTypography.displayGreeting,
                         color = CampusColors.textPrimary,
+                    )
+                    Text(
+                        text = "Buy, sell, rent & find nearby rooms on campus.",
+                        style = CampusTypography.subtitle,
+                        color = CampusColors.textSecondary,
                     )
                 }
 
@@ -215,6 +245,8 @@ fun LoginScreen(
                     else -> {
                         AuthMethodsCard(
                             uiState = uiState,
+                            showEmailForm = showEmailForm,
+                            onShowEmailForm = { showEmailForm = true },
                             onEmailChanged = onEmailChanged,
                             onSendOtpClick = onSendOtpClick,
                             onOtpChanged = onOtpChanged,
@@ -387,6 +419,8 @@ private fun AuthErrorCard(
 @Composable
 private fun AuthMethodsCard(
     uiState: AuthUiState,
+    showEmailForm: Boolean,
+    onShowEmailForm: () -> Unit,
     onEmailChanged: (String) -> Unit,
     onSendOtpClick: () -> Unit,
     onOtpChanged: (String) -> Unit,
@@ -405,192 +439,219 @@ private fun AuthMethodsCard(
                 enabled = !uiState.isSubmitting,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 48.dp),
+                    .defaultMinSize(minHeight = 50.dp),
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(1.dp, CampusColors.cardBorder),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CampusColors.primaryPill,
-                    contentColor = CampusColors.onPrimaryPill,
+                    containerColor = CampusColors.cardSurface,
+                    contentColor = CampusColors.textPrimary,
                 ),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AccountCircle,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
+                    tint = CampusPalette.LogoCobaltBlue,
                 )
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.size(10.dp))
                 Text(
                     text = "Continue with Google",
                     style = CampusTypography.pillLabel,
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                HorizontalDivider(
-                    modifier = Modifier.weight(1f),
-                    color = CampusColors.cardBorder,
-                )
-                Text(
-                    text = "or sign in with email",
-                    style = CampusTypography.chipLabel,
-                    color = CampusColors.textSecondary,
-                )
-                HorizontalDivider(
-                    modifier = Modifier.weight(1f),
-                    color = CampusColors.cardBorder,
-                )
-            }
-
-            when (val step = uiState.otpStep) {
-                EmailOtpStep.EnterEmail -> {
-                    OutlinedTextField(
-                        value = uiState.email,
-                        onValueChange = onEmailChanged,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Email address") },
-                        placeholder = { Text("you@vitstudent.ac.in") },
-                        singleLine = true,
-                        enabled = !uiState.isSubmitting,
-                        isError = uiState.errorMessage != null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { onSendOtpClick() },
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = campusTextFieldColors(),
+            if (!showEmailForm) {
+                Button(
+                    onClick = onShowEmailForm,
+                    enabled = !uiState.isSubmitting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 50.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CampusColors.primaryPill,
+                        contentColor = CampusColors.onPrimaryPill,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Email,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
                     )
+                    Spacer(modifier = Modifier.size(10.dp))
+                    Text(
+                        text = "Continue with Email",
+                        style = CampusTypography.pillLabel,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = CampusColors.cardBorder,
+                    )
+                    Text(
+                        text = "email verification",
+                        style = CampusTypography.chipLabel,
+                        color = CampusColors.textSecondary,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = CampusColors.cardBorder,
+                    )
+                }
 
-                    if (uiState.email.contains('@')) {
+                when (val step = uiState.otpStep) {
+                    EmailOtpStep.EnterEmail -> {
+                        OutlinedTextField(
+                            value = uiState.email,
+                            onValueChange = onEmailChanged,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Email address") },
+                            placeholder = { Text("you@vitstudent.ac.in") },
+                            singleLine = true,
+                            enabled = !uiState.isSubmitting,
+                            isError = uiState.errorMessage != null,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Email,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { onSendOtpClick() },
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = campusTextFieldColors(),
+                        )
+
+                        if (uiState.email.contains('@')) {
+                            DomainVerificationPreviewBanner(
+                                isVerified = uiState.domainVerifiedPreview,
+                                campusName = uiState.matchedCampus?.name,
+                                statusLabel = uiState.verificationPreviewStatus.name,
+                            )
+                        }
+
+                        Button(
+                            onClick = onSendOtpClick,
+                            enabled = !uiState.isSubmitting,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CampusPalette.LogoCobaltBlue,
+                                contentColor = Color.White,
+                            ),
+                        ) {
+                            Text(
+                                text = if (uiState.isSubmitting) "Sending code..." else "Send Email OTP",
+                                style = CampusTypography.pillLabel,
+                            )
+                        }
+                    }
+
+                    is EmailOtpStep.OtpSent -> {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = CampusColors.chipSurface,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MarkEmailRead,
+                                        contentDescription = null,
+                                        tint = CampusColors.textPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = step.email,
+                                        style = CampusTypography.subtitle,
+                                        color = CampusColors.textPrimary,
+                                    )
+                                }
+                                TextButton(
+                                    onClick = onEditEmailClick,
+                                    enabled = !uiState.isSubmitting,
+                                ) {
+                                    Text(
+                                        text = "Change",
+                                        style = CampusTypography.pillLabel,
+                                        color = CampusColors.textPrimary,
+                                    )
+                                }
+                            }
+                        }
+
                         DomainVerificationPreviewBanner(
                             isVerified = uiState.domainVerifiedPreview,
                             campusName = uiState.matchedCampus?.name,
                             statusLabel = uiState.verificationPreviewStatus.name,
                         )
-                    }
 
-                    Button(
-                        onClick = onSendOtpClick,
-                        enabled = !uiState.isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CampusColors.accentCta,
-                            contentColor = CampusColors.onAccentCta,
-                        ),
-                    ) {
-                        Text(
-                            text = if (uiState.isSubmitting) "Sending code..." else "Send Email OTP",
-                            style = CampusTypography.pillLabel,
+                        OutlinedTextField(
+                            value = uiState.otp,
+                            onValueChange = onOtpChanged,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Verification code") },
+                            placeholder = { Text("Enter 6-digit OTP") },
+                            singleLine = true,
+                            enabled = !uiState.isSubmitting,
+                            isError = uiState.errorMessage != null,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = { onVerifyOtpClick() },
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = campusTextFieldColors(),
                         )
-                    }
-                }
 
-                is EmailOtpStep.OtpSent -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = CampusColors.chipSurface,
-                    ) {
-                        Row(
+                        Button(
+                            onClick = onVerifyOtpClick,
+                            enabled = !uiState.isSubmitting,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .defaultMinSize(minHeight = 48.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CampusPalette.LogoCobaltBlue,
+                                contentColor = Color.White,
+                            ),
                         ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MarkEmailRead,
-                                    contentDescription = null,
-                                    tint = CampusColors.textPrimary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = step.email,
-                                    style = CampusTypography.subtitle,
-                                    color = CampusColors.textPrimary,
-                                )
-                            }
-                            TextButton(
-                                onClick = onEditEmailClick,
-                                enabled = !uiState.isSubmitting,
-                            ) {
-                                Text(
-                                    text = "Change",
-                                    style = CampusTypography.pillLabel,
-                                    color = CampusColors.textPrimary,
-                                )
-                            }
+                            Text(
+                                text = if (uiState.isSubmitting) "Verifying..." else "Verify & Continue",
+                                style = CampusTypography.pillLabel,
+                            )
                         }
-                    }
 
-                    DomainVerificationPreviewBanner(
-                        isVerified = uiState.domainVerifiedPreview,
-                        campusName = uiState.matchedCampus?.name,
-                        statusLabel = uiState.verificationPreviewStatus.name,
-                    )
-
-                    OutlinedTextField(
-                        value = uiState.otp,
-                        onValueChange = onOtpChanged,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Verification code") },
-                        placeholder = { Text("Enter 6-digit OTP") },
-                        singleLine = true,
-                        enabled = !uiState.isSubmitting,
-                        isError = uiState.errorMessage != null,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { onVerifyOtpClick() },
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = campusTextFieldColors(),
-                    )
-
-                    Button(
-                        onClick = onVerifyOtpClick,
-                        enabled = !uiState.isSubmitting,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = CampusColors.accentCta,
-                            contentColor = CampusColors.onAccentCta,
-                        ),
-                    ) {
-                        Text(
-                            text = if (uiState.isSubmitting) "Verifying..." else "Verify & Continue",
-                            style = CampusTypography.pillLabel,
-                        )
-                    }
-
-                    TextButton(
-                        onClick = onResendOtpClick,
-                        enabled = !uiState.isSubmitting,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(
-                            text = "Resend code",
-                            style = CampusTypography.pillLabel,
-                            color = CampusColors.textSecondary,
-                        )
+                        TextButton(
+                            onClick = onResendOtpClick,
+                            enabled = !uiState.isSubmitting,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        ) {
+                            Text(
+                                text = "Resend code",
+                                style = CampusTypography.pillLabel,
+                                color = CampusColors.textSecondary,
+                            )
+                        }
                     }
                 }
             }
@@ -609,23 +670,15 @@ private fun AuthMethodsCard(
                 )
             }
 
-            OutlinedButton(
+            TextButton(
                 onClick = onContinueAsGuestClick,
                 enabled = !uiState.isSubmitting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 46.dp),
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, CampusColors.cardBorder),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CampusColors.chipSurface,
-                    contentColor = CampusColors.textPrimary,
-                ),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
                 Text(
-                    text = "Continue without login",
+                    text = "Continue without signing in →",
                     style = CampusTypography.pillLabel,
-                    color = CampusColors.textPrimary,
+                    color = CampusPalette.LogoCobaltBlue,
                 )
             }
     }

@@ -7,8 +7,9 @@ import androidx.compose.ui.graphics.Color
  * Raw editorial palette constants for Light and Dark modes.
  */
 object CampusPalette {
-    // Brand mark surface tint
+    // Brand logo anchors
     val LogoCreamBackground = Color(0xFFDAD3C9)
+    val LogoCobaltBlue = Color(0xFF0038FF)
 
     // Light tokens (matched to reference slate #C9D2E3 + pure white + butter yellow #F6DA8B)
     val LightCanvasBackground = Color(0xFFC9D2E3)
