@@ -6,6 +6,7 @@ import com.campus.exo.core.domain.model.ListingType
 import com.campus.exo.core.domain.model.PriceUnit
 import com.campus.exo.core.domain.model.UserRole
 import com.campus.exo.core.domain.validation.ListingValidator
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -96,6 +97,23 @@ class ListingValidatorTest {
         )
     }
 
+    @Test
+    fun `copying localPhotoUris or remoteImagePaths updates computed photoCount and validation`() {
+        val noPhotos = validInput(photoCount = 0)
+        assertEquals(0, noPhotos.photoCount)
+        assertFalse(ListingValidator.validate(noPhotos, UserRole.STUDENT).isValid)
+
+        val withAddedPhotos = noPhotos.copy(localPhotoUris = listOf("content://photo/1", "content://photo/2"))
+        assertEquals(2, withAddedPhotos.photoCount)
+        assertTrue(ListingValidator.validate(withAddedPhotos, UserRole.STUDENT).isValid)
+
+        val tooManyAfterRemoteCopy = withAddedPhotos.copy(
+            remoteImagePaths = listOf("r/1.webp", "r/2.webp", "r/3.webp", "r/4.webp"),
+        )
+        assertEquals(6, tooManyAfterRemoteCopy.photoCount)
+        assertFalse(ListingValidator.validate(tooManyAfterRemoteCopy, UserRole.STUDENT).isValid)
+    }
+
     private fun validInput(
         type: ListingType = ListingType.P2P_SELL,
         title: String = "Casio fx-991EX Calculator",
@@ -118,6 +136,6 @@ class ListingValidatorTest {
         meetupOrArea = meetupOrArea,
         distanceMeters = distanceMeters,
         attributes = attributes,
-        photoCount = photoCount,
+        localPhotoUris = List(photoCount) { index -> "content://campus/photo_$index.jpg" },
     )
 }

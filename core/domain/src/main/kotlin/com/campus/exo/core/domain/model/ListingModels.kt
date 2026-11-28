@@ -205,8 +205,10 @@ data class CreateListingInput(
     val attributes: Map<String, String> = emptyMap(),
     val localPhotoUris: List<String> = emptyList(),
     val remoteImagePaths: List<String> = emptyList(),
-    val photoCount: Int = localPhotoUris.size + remoteImagePaths.size,
-)
+) {
+    val photoCount: Int
+        get() = localPhotoUris.size + remoteImagePaths.size
+}
 
 /**
  * Server-configured vendor pricing and UPI destination loaded from `app_config`.
